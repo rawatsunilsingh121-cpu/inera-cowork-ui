@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INERA — Chat &amp; Office Cowork</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to workspace</a>
+
+  <div class="app-shell" id="app-shell">
+    <!-- Mobile backdrop for drawer mode -->
+    <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <button type="button" class="brand-btn" id="brand-home-btn" aria-label="Go to INERA workspace home">
+          <span class="inera-logo" aria-hidden="true">
+            <span class="inera-wordmark-row">
+              <span class="inera-wordmark">INERA</span><sup class="inera-tm">TM</sup>
+            </span>
+            <span class="inera-subline">
+              <span class="inera-by">by</span>
+              <span class="inera-absolute">abs<svg class="inera-bloom" viewBox="0 0 14 14" width="10" height="10" fill="none"><circle cx="7" cy="7.6" r="4.1" stroke="currentColor" stroke-width="1.2"/><path d="M7 2.2v10.8M1.8 7.6h10.4M3.3 3.9l7.4 7.4M10.7 3.9l-7.4 7.4" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>lute</span>
+            </span>
+          </span>
+        </button>
+
+        <div class="sidebar-top-actions">
+          <button type="button" class="icon-btn" id="toggle-search-btn" aria-label="Search conversations" aria-expanded="false" aria-controls="sidebar-search-box">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.5-3.5"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="collapse-sidebar-btn" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="3"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <search class="sidebar-search-box" id="sidebar-search-box" hidden>
+        <label for="sidebar-search-input" class="visually-hidden">Search conversations</label>
+        <input type="search" id="sidebar-search-input" placeholder="Search chats &amp; docs..." autocomplete="off">
+      </search>
+
+      <div class="sidebar-scroll">
+        <nav aria-label="Primary actions">
+          <ul class="nav-list">
+            <li>
+              <button type="button" class="nav-item nav-item-primary is-active" id="new-chat-btn">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+                </svg>
+                <span>New chat</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-view="library" id="nav-library-btn">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Library</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-view="office" id="nav-office-btn">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="7" width="18" height="13" rx="2"/>
+                  <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                  <path d="M3 12h18"/>
+                </svg>
+                <span>Office Cowork</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-view="scheduled" id="nav-scheduled-btn">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 7v5l3 2"/>
+                </svg>
+                <span>Scheduled</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" data-view="suggestions" id="nav-suggestions-btn">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18h6"/>
+                  <path d="M10 22h4"/>
+                  <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>
+                </svg>
+                <span>Suggestions</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" id="nav-more-btn" popovertarget="sidebar-more-popover">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="5" cy="12" r="1.2"/>
+                  <circle cx="12" cy="12" r="1.2"/>
+                  <circle cx="19" cy="12" r="1.2"/>
+                </svg>
+                <span>More</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <section class="sidebar-section" aria-labelledby="workspaces-heading">
+          <div class="sidebar-section-header">
+            <h2 id="workspaces-heading" class="sidebar-label">Workspaces</h2>
+          </div>
+          <button type="button" class="nav-item nav-item-add" id="new-workspace-btn">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+            <span>New workspace</span>
+          </button>
+          <ul class="workspace-list" id="workspace-list"></ul>
+        </section>
+
+        <section class="sidebar-section" aria-labelledby="history-heading">
+          <div class="sidebar-section-header">
+            <h2 id="history-heading" class="sidebar-label">All</h2>
+            <button type="button" class="icon-btn icon-btn-sm" id="history-filter-btn" popovertarget="history-filter-popover" aria-label="Filter conversations">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18"/>
+                <path d="M7 12h10"/>
+                <path d="M10 18h4"/>
+              </svg>
+            </button>
+          </div>
+          <ul class="history-list" id="history-list"></ul>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" class="profile-btn" id="profile-settings-btn" aria-label="Open profile and workspace settings">
+          <span class="profile-avatar" id="profile-avatar" aria-hidden="true">S</span>
+          <span class="profile-meta">
+            <span class="profile-name" id="profile-name">Sunil Rawat</span>
+            <span class="profile-plan" id="profile-plan">Pro</span>
+          </span>
+        </button>
+        <button type="button" class="icon-btn" id="open-settings-btn" aria-label="Settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-stage" id="main-content" tabindex="-1">
+      <!-- Ambient Pastel Sky Glow -->
+      <div class="ambient-glow" aria-hidden="true"></div>
+
+      <!-- Top Bar -->
+      <header class="stage-header">
+        <div class="stage-header-left">
+          <button type="button" class="icon-btn expand-sidebar-btn" id="expand-sidebar-btn" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="3"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
+          <span class="active-context-pill" id="active-workspace-pill" hidden>
+            <span class="context-dot" aria-hidden="true"></span>
+            <span id="active-workspace-name">Workspace</span>
+            <button type="button" class="context-clear-btn" id="clear-workspace-btn" aria-label="Exit workspace">×</button>
+          </span>
+        </div>
+
+        <div class="stage-header-right">
+          <button type="button" class="status-pill-btn" id="open-office-hub-pill">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="7" width="18" height="13" rx="2"/>
+              <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+            <span>Cowork Hub</span>
+          </button>
+          <button type="button" class="icon-btn" id="toggle-canvas-btn" aria-label="Toggle Cowork Canvas" aria-expanded="false" aria-controls="cowork-canvas">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Split Body: Chat/Home Stream + Optional Slide-in Cowork Canvas -->
+      <div class="workspace-body" id="workspace-body">
+        <div class="conversation-column" id="conversation-column">
+          <!-- Subviews (Library, Office Cowork Hub, Scheduled, Suggestions) -->
+          <section class="panel-view" id="panel-view" hidden aria-live="polite"></section>
+
+          <!-- Centered Empty State + Active Chat Stream -->
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="hero-empty" id="hero-empty">
+              <h1 class="hero-title" id="hero-title">Where should we start?</h1>
+            </div>
+
+            <div class="messages-list" id="messages-list" hidden aria-live="polite"></div>
+          </div>
+
+          <!-- Floating Pill Composer (Centered in Hero state, docked cleanly when chatting) -->
+          <div class="composer-region" id="composer-region">
+            <!-- Attached context chips -->
+            <div class="attachment-strip" id="attachment-strip" hidden></div>
+
+            <form class="composer-pill" id="composer-form" novalidate>
+              <button type="button" class="composer-plus-btn" id="attach-menu-btn" popovertarget="attach-popover" aria-label="Add office file or context">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M12 5v14"/>
+                  <path d="M5 12h14"/>
+                </svg>
+                <span class="plus-dot" id="plus-indicator-dot" aria-hidden="true"></span>
+              </button>
+
+              <label for="prompt-input" class="visually-hidden">Message Inera</label>
+              <textarea
+                id="prompt-input"
+                rows="1"
+                placeholder="Ask Inera"
+                autocomplete="off"
+              ></textarea>
+
+              <div class="composer-right">
+                <label for="model-select" class="visually-hidden">Claude model</label>
+                <select class="model-select" id="model-select" name="model">
+                  <option value="claude-sonnet-4-5" selected>Sonnet 4.5</option>
+                  <option value="claude-opus-4-5">Opus 4.5</option>
+                  <option value="claude-haiku-4-5">Haiku 4.5</option>
+                </select>
+
+                <button type="button" class="composer-action-btn" id="voice-btn" aria-label="Voice input">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <path d="M12 19v3"/>
+                  </svg>
+                </button>
+
+                <button type="submit" class="composer-send-btn" id="send-btn" aria-label="Send message" hidden>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 19V5"/>
+                    <path d="m5 12 7-7 7 7"/>
+                  </svg>
+                </button>
+
+                <button type="button" class="composer-stop-btn" id="stop-btn" aria-label="Stop generating" hidden>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+                  </svg>
+                </button>
+              </div>
+            </form>
+
+            <!-- Mode Switcher Pills (Merged Chat + Office Cowork) -->
+            <div class="mode-row" role="group" aria-label="Workspace mode">
+              <button type="button" class="mode-pill is-active" data-mode="merged" aria-pressed="true">
+                Merged
+              </button>
+              <button type="button" class="mode-pill" data-mode="chat" aria-pressed="false">
+                Chat
+              </button>
+              <button type="button" class="mode-pill" data-mode="cowork" aria-pressed="false">
+                Office Cowork
+              </button>
+            </div>
+
+            <!-- Subtle Quick Suggestion Chips (Hero state) -->
+            <div class="hero-suggestions" id="hero-suggestions">
+              <div class="hero-suggestions-list" id="hero-suggestions-list"></div>
+              <button type="button" class="suggest-refresh-btn" id="refresh-suggestions-btn" aria-label="Refresh office suggestions">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                  <path d="M16 16h5v5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Slide-In Office Cowork Canvas -->
+        <aside class="cowork-canvas" id="cowork-canvas" aria-label="Office Cowork Canvas" hidden>
+          <div class="canvas-header">
+            <div class="canvas-title-wrap">
+              <span class="canvas-kind-badge" id="canvas-kind-badge">Document</span>
+              <label for="canvas-title-input" class="visually-hidden">Document title</label>
+              <input type="text" id="canvas-title-input" class="canvas-title-input" value="Office Deliverable">
+            </div>
+            <div class="canvas-actions">
+              <button type="button" class="canvas-tab-btn is-active" id="canvas-preview-tab" aria-pressed="true">Preview</button>
+              <button type="button" class="canvas-tab-btn" id="canvas-edit-tab" aria-pressed="false">Edit</button>
+              <button type="button" class="icon-btn icon-btn-sm" id="canvas-copy-btn" aria-label="Copy deliverable">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn icon-btn-sm" id="canvas-download-btn" aria-label="Download Markdown">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn icon-btn-sm" id="canvas-save-btn" aria-label="Save to Library">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn icon-btn-sm" id="canvas-close-btn" aria-label="Close Cowork Canvas">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M18 6 6 18"/>
+                  <path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="canvas-body">
+            <div class="canvas-preview markdown-body" id="canvas-preview"></div>
+            <label for="canvas-editor" class="visually-hidden">Edit deliverable markdown</label>
+            <textarea class="canvas-editor" id="canvas-editor" hidden placeholder="Write or edit your office brief, email, table, or action plan here..."></textarea>
+          </div>
+
+          <div class="canvas-footer">
+            <span class="canvas-footer-label">Cowork refine:</span>
+            <div class="canvas-refine-pills">
+              <button type="button" class="refine-chip" data-refine="Make this more concise and executive-ready.">Executive concise</button>
+              <button type="button" class="refine-chip" data-refine="Convert the key points into a structured Markdown table with owners and deadlines.">Turn into table</button>
+              <button type="button" class="refine-chip" data-refine="Rewrite this as a polished, send-ready client email.">Make email</button>
+              <button type="button" class="refine-chip" data-refine="Add risks, blockers, and next-step checkboxes.">Add risks &amp; tasks</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Native Popover: + Attach & Office Context Menu -->
+  <div id="attach-popover" popover="auto" class="floating-menu">
+    <button type="button" class="menu-item" id="menu-upload-file">
+      <span>Upload text / CSV / Markdown file</span>
+    </button>
+    <button type="button" class="menu-item" id="menu-paste-notes">
+      <span>Paste meeting notes or office brief</span>
+    </button>
+    <button type="button" class="menu-item" id="menu-insert-template">
+      <span>Start from Office Cowork template</span>
+    </button>
+    <input type="file" id="hidden-file-input" accept=".txt,.md,.csv,.json,.log" hidden>
+  </div>
+
+  <!-- Native Popover: History Filter -->
+  <div id="history-filter-popover" popover="auto" class="floating-menu">
+    <button type="button" class="menu-item filter-option is-selected" data-filter="all">All items</button>
+    <button type="button" class="menu-item filter-option" data-filter="merged">Merged</button>
+    <button type="button" class="menu-item filter-option" data-filter="chat">Chat only</button>
+    <button type="button" class="menu-item filter-option" data-filter="cowork">Office Cowork</button>
+  </div>
+
+  <!-- Native Popover: Sidebar More -->
+  <div id="sidebar-more-popover" popover="auto" class="floating-menu">
+    <button type="button" class="menu-item" id="more-open-canvas">Open Cowork Canvas</button>
+    <button type="button" class="menu-item" id="more-toggle-demo">Preview Demo Mode</button>
+    <button type="button" class="menu-item" id="more-export-chat">Export current chat (.md)</button>
+    <button type="button" class="menu-item" id="more-clear-history">Clear local history</button>
+  </div>
+
+  <!-- Native Modal Dialog: Claude API & Workspace Settings -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h1 id="settings-title">INERA Workspace &amp; Brain Settings</h1>
+      <button type="button" class="icon-btn icon-btn-sm" id="close-settings-x" aria-label="Close settings">×</button>
+    </div>
+    <form method="dialog" id="settings-form" class="dialog-body">
+      <div class="field-group">
+        <label for="api-key-input">Anthropic Claude API Key (Optional — connect later)</label>
+        <p class="field-hint" id="api-key-hint">Leave blank while designing the Web UI. When you are ready to connect the live Claude brain, paste your key here or in <code>.env</code>.</p>
+        <input type="password" id="api-key-input" placeholder="sk-ant-api03-... (optional)" autocomplete="off" aria-describedby="api-key-hint">
+      </div>
+
+      <div class="field-group">
+        <label for="user-name-input">Display Name</label>
+        <input type="text" id="user-name-input" placeholder="Your name" autocomplete="name">
+      </div>
+
+      <div class="field-group">
+        <label for="custom-model-input">Custom Model ID (optional)</label>
+        <input type="text" id="custom-model-input" placeholder="e.g. claude-sonnet-4-5" autocomplete="off">
+      </div>
+
+      <div class="field-group">
+        <label for="custom-tone-input">Office Cowork Style / Instructions</label>
+        <textarea id="custom-tone-input" rows="3" placeholder="e.g. Keep memos crisp, use bullet points with owners, format dates as YYYY-MM-DD."></textarea>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="demo-mode-checkbox">
+        <span>Enable Demo Preview when no API key is set</span>
+      </label>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="clear-key-btn">Clear Key</button>
+        <div class="dialog-actions-right">
+          <button type="submit" value="cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" value="save" class="btn-primary">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: New Workspace -->
+  <dialog id="workspace-dialog" closedby="any" aria-labelledby="workspace-dialog-title">
+    <div class="dialog-header">
+      <h1 id="workspace-dialog-title">New Office Workspace</h1>
+      <button type="button" class="icon-btn icon-btn-sm" id="close-workspace-x" aria-label="Close dialog">×</button>
+    </div>
+    <form method="dialog" id="workspace-form" class="dialog-body">
+      <div class="field-group">
+        <label for="workspace-name-input">Workspace Name</label>
+        <input type="text" id="workspace-name-input" placeholder="e.g. Q4 Product Launch" required autofocus>
+      </div>
+      <div class="field-group">
+        <label for="workspace-context-input">Shared Project Context &amp; Goals</label>
+        <textarea id="workspace-context-input" rows="4" placeholder="Paste team roles, goals, constraints, or background docs Inera should always remember in this workspace..."></textarea>
+      </div>
+      <div class="dialog-actions">
+        <div class="dialog-actions-right">
+          <button type="submit" value="cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" value="create" class="btn-primary">Create Workspace</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Paste Office Notes -->
+  <dialog id="notes-dialog" closedby="any" aria-labelledby="notes-dialog-title">
+    <div class="dialog-header">
+      <h1 id="notes-dialog-title">Attach Office Notes or Data</h1>
+      <button type="button" class="icon-btn icon-btn-sm" id="close-notes-x" aria-label="Close dialog">×</button>
+    </div>
+    <form method="dialog" id="notes-form" class="dialog-body">
+      <div class="field-group">
+        <label for="notes-title-input">Label</label>
+        <input type="text" id="notes-title-input" placeholder="e.g. Monday Sync Notes or Sales CSV" autofocus>
+      </div>
+      <div class="field-group">
+        <label for="notes-content-input">Content</label>
+        <textarea id="notes-content-input" rows="6" placeholder="Paste meeting transcript, email thread, CSV rows, or draft text..."></textarea>
+      </div>
+      <div class="dialog-actions">
+        <div class="dialog-actions-right">
+          <button type="submit" value="cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" value="attach" class="btn-primary">Attach to Prompt</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

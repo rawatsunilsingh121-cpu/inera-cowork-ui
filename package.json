@@ -1,0 +1,16 @@
+{
+  "name": "claude-cowork-web",
+  "version": "1.0.0",
+  "description": "Clean airy workspace UI powered by the Anthropic Claude API, merging Chat, Office Cowork, and Smart Suggestions on a standalone server.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.71.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1"
+  }
+}

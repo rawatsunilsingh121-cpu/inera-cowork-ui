@@ -1,0 +1,1817 @@
+const STORAGE_KEY = 'claude_cowork_workspace_v1';
+
+const CURATED_HERO_SUGGESTIONS = [
+  'Draft an executive memo from messy notes',
+  'Build a Q4 project tracker table with owners',
+  'Write a calm, clear client status update email',
+  'Turn meeting transcript into decisions & tasks',
+];
+
+const OFFICE_TEMPLATES = [
+  {
+    tag: 'Document',
+    title: 'Executive Brief & Memo',
+    desc: 'Turn rough bullet points into a crisp leadership brief with recommendations.',
+    mode: 'cowork',
+    prompt: 'Draft a one-page executive brief. Ask me for the key topic, audience, and 3 core points—or start with a clean template I can edit.',
+  },
+  {
+    tag: 'Table',
+    title: 'Project Action & Risk Matrix',
+    desc: 'Generate a structured workstream table with owners, deadlines, and risks.',
+    mode: 'cowork',
+    prompt: 'Create a structured project launch action plan table with columns for Workstream, Owner, Priority, Target Date, and Key Risk.',
+  },
+  {
+    tag: 'Email',
+    title: 'Client / Stakeholder Update',
+    desc: 'Polished weekly progress email covering wins, blockers, and next steps.',
+    mode: 'cowork',
+    prompt: 'Draft a crisp weekly stakeholder update email covering progress, upcoming milestones, and one decision needed.',
+  },
+  {
+    tag: 'Merged',
+    title: 'Meeting Notes → Decisions + Tasks',
+    desc: 'Analyze notes in chat and output a clean action checklist in Cowork Canvas.',
+    mode: 'merged',
+    prompt: 'I want to convert raw meeting notes into a summary, key decisions, and an owner-assigned checklist. Set up the structure and ask for my notes.',
+  },
+  {
+    tag: 'SOP',
+    title: 'Team Workflow / SOP Guide',
+    desc: 'Step-by-step standard operating procedure with roles and QA checks.',
+    mode: 'cowork',
+    prompt: 'Create a reusable team SOP document template with Purpose, Roles, Step-by-Step Process, and Review Checklist.',
+  },
+  {
+    tag: 'Suggest',
+    title: 'Brainstorm & Prioritize Ideas',
+    desc: 'Chat through options with Inera and compare trade-offs in a scoring table.',
+    mode: 'merged',
+    prompt: 'Help me brainstorm 5 practical initiatives for our team this quarter and score them in a comparison table by Impact vs Effort.',
+  },
+];
+
+const DEFAULT_SCHEDULED = [
+  {
+    id: 'sched-1',
+    cadence: 'Every Monday · 9:00 AM',
+    title: 'Weekly Team Priorities Brief',
+    desc: 'Generate a clean Monday kickoff agenda and priority table.',
+    prompt: 'Prepare a Monday Weekly Team Priorities Brief with top 3 goals, blockers check, and owner table.',
+  },
+  {
+    id: 'sched-2',
+    cadence: 'Every Friday · 4:30 PM',
+    title: 'Friday Stakeholder Digest',
+    desc: 'Summarize shipped work, metrics, and next week focus into an email.',
+    prompt: 'Create a Friday Stakeholder Digest email template summarizing wins, metrics, and next week priorities.',
+  },
+];
+
+const STARTER_THREADS = [
+  {
+    id: 'starter-1',
+    title: 'Q4 Launch Plan & Stakeholder Brief',
+    mode: 'merged',
+    pinned: true,
+    unread: false,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 3,
+    messages: [
+      {
+        role: 'user',
+        content: 'Help me structure a Q4 launch plan with an executive summary and owner table.',
+      },
+      {
+        role: 'assistant',
+        content:
+          'Here is a streamlined Q4 launch framework ready to customize in the **Cowork Canvas**.\n\n' +
+          '<cowork-doc title="Q4 Launch Plan" kind="plan">\n' +
+          '# Q4 Launch Plan\n\n' +
+          '## Executive Summary\n' +
+          'Coordinate product readiness, documentation, and customer rollout across a 3-week launch window.\n\n' +
+          '| Phase | Owner | Deliverable | Target |\n' +
+          '| --- | --- | --- | --- |\n' +
+          '| Readiness | Product | Final scope & QA sign-off | Week 1 |\n' +
+          '| Enablement | Ops / Marketing | Customer guide & launch email | Week 2 |\n' +
+          '| Rollout | Support & Eng | Phased release & monitoring | Week 3 |\n' +
+          '</cowork-doc>\n\n' +
+          '<cowork-suggest>["Turn this into a kickoff email", "Add risk mitigation rows", "Break Week 1 into daily tasks"]</cowork-suggest>',
+      },
+    ],
+  },
+  {
+    id: 'starter-2',
+    title: 'Client Proposal Review Notes',
+    mode: 'cowork',
+    pinned: false,
+    unread: true,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 24,
+    messages: [],
+  },
+  {
+    id: 'starter-3',
+    title: 'Weekly Ops Sync Checklist',
+    mode: 'chat',
+    pinned: false,
+    unread: false,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 36,
+    messages: [],
+  },
+  {
+    id: 'starter-4',
+    title: 'Vendor Comparison Matrix',
+    mode: 'cowork',
+    pinned: false,
+    unread: false,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 48,
+    messages: [],
+  },
+  {
+    id: 'starter-5',
+    title: 'Board Update Email Draft',
+    mode: 'merged',
+    pinned: false,
+    unread: true,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 72,
+    messages: [],
+  },
+  {
+    id: 'starter-6',
+    title: 'Hiring Interview Scorecard',
+    mode: 'cowork',
+    pinned: false,
+    unread: false,
+    workspaceId: null,
+    updatedAt: Date.now() - 3600 * 1000 * 96,
+    messages: [],
+  },
+];
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        threads: Array.isArray(parsed.threads) ? parsed.threads : [...STARTER_THREADS],
+        workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
+        library: Array.isArray(parsed.library) ? parsed.library : [],
+        scheduled: Array.isArray(parsed.scheduled) ? parsed.scheduled : [...DEFAULT_SCHEDULED],
+        settings: {
+          apiKey: parsed.settings?.apiKey || '',
+          userName: parsed.settings?.userName || 'Sunil Rawat',
+          customModel: parsed.settings?.customModel || '',
+          customTone: parsed.settings?.customTone || '',
+          demoFallback: parsed.settings?.demoFallback ?? true,
+        },
+        selectedModel: parsed.selectedModel || 'claude-sonnet-4-5',
+        mode: parsed.mode || 'merged',
+      };
+    }
+  } catch {
+    // Ignore corrupt localStorage
+  }
+  return {
+    threads: [...STARTER_THREADS],
+    workspaces: [],
+    library: [],
+    scheduled: [...DEFAULT_SCHEDULED],
+    settings: {
+      apiKey: '',
+      userName: 'Sunil Rawat',
+      customModel: '',
+      customTone: '',
+      demoFallback: true,
+    },
+    selectedModel: 'claude-sonnet-4-5',
+    mode: 'merged',
+  };
+}
+
+const state = loadState();
+let activeThreadId = null;
+let activeWorkspaceId = null;
+let activeSubView = null; // null | 'library' | 'office' | 'scheduled' | 'suggestions'
+let historyFilter = 'all';
+let searchQuery = '';
+let pendingAttachments = [];
+let activeCanvasDoc = { title: 'Office Deliverable', kind: 'document', content: '' };
+let canvasEditMode = false;
+let serverHasKey = false;
+let isGenerating = false;
+let currentAbortController = null;
+let heroSuggestions = [...CURATED_HERO_SUGGESTIONS];
+
+function saveState() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        threads: state.threads,
+        workspaces: state.workspaces,
+        library: state.library,
+        scheduled: state.scheduled,
+        settings: state.settings,
+        selectedModel: state.selectedModel,
+        mode: state.mode,
+      })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/* DOM References */
+const appShell = document.getElementById('app-shell');
+const sidebar = document.getElementById('sidebar');
+const sidebarScrim = document.getElementById('sidebar-scrim');
+const collapseSidebarBtn = document.getElementById('collapse-sidebar-btn');
+const expandSidebarBtn = document.getElementById('expand-sidebar-btn');
+const toggleSearchBtn = document.getElementById('toggle-search-btn');
+const sidebarSearchBox = document.getElementById('sidebar-search-box');
+const sidebarSearchInput = document.getElementById('sidebar-search-input');
+const newChatBtn = document.getElementById('new-chat-btn');
+const brandHomeBtn = document.getElementById('brand-home-btn');
+const workspaceListEl = document.getElementById('workspace-list');
+const historyListEl = document.getElementById('history-list');
+const activeWorkspacePill = document.getElementById('active-workspace-pill');
+const activeWorkspaceName = document.getElementById('active-workspace-name');
+const clearWorkspaceBtn = document.getElementById('clear-workspace-btn');
+
+const mainContent = document.getElementById('main-content');
+const conversationColumn = document.getElementById('conversation-column');
+const panelView = document.getElementById('panel-view');
+const chatScroll = document.getElementById('chat-scroll');
+const heroEmpty = document.getElementById('hero-empty');
+const heroTitle = document.getElementById('hero-title');
+const messagesList = document.getElementById('messages-list');
+const heroSuggestionsEl = document.getElementById('hero-suggestions');
+const heroSuggestionsList = document.getElementById('hero-suggestions-list');
+const refreshSuggestionsBtn = document.getElementById('refresh-suggestions-btn');
+
+const composerForm = document.getElementById('composer-form');
+const promptInput = document.getElementById('prompt-input');
+const modelSelect = document.getElementById('model-select');
+const voiceBtn = document.getElementById('voice-btn');
+const sendBtn = document.getElementById('send-btn');
+const stopBtn = document.getElementById('stop-btn');
+const attachmentStrip = document.getElementById('attachment-strip');
+const hiddenFileInput = document.getElementById('hidden-file-input');
+
+const openOfficeHubPill = document.getElementById('open-office-hub-pill');
+const toggleCanvasBtn = document.getElementById('toggle-canvas-btn');
+
+const coworkCanvas = document.getElementById('cowork-canvas');
+const canvasKindBadge = document.getElementById('canvas-kind-badge');
+const canvasTitleInput = document.getElementById('canvas-title-input');
+const canvasPreview = document.getElementById('canvas-preview');
+const canvasEditor = document.getElementById('canvas-editor');
+const canvasPreviewTab = document.getElementById('canvas-preview-tab');
+const canvasEditTab = document.getElementById('canvas-edit-tab');
+const canvasCopyBtn = document.getElementById('canvas-copy-btn');
+const canvasDownloadBtn = document.getElementById('canvas-download-btn');
+const canvasSaveBtn = document.getElementById('canvas-save-btn');
+const canvasCloseBtn = document.getElementById('canvas-close-btn');
+
+const settingsDialog = document.getElementById('settings-dialog');
+const settingsForm = document.getElementById('settings-form');
+const apiKeyInput = document.getElementById('api-key-input');
+const userNameInput = document.getElementById('user-name-input');
+const customModelInput = document.getElementById('custom-model-input');
+const customToneInput = document.getElementById('custom-tone-input');
+const demoModeCheckbox = document.getElementById('demo-mode-checkbox');
+const clearKeyBtn = document.getElementById('clear-key-btn');
+
+const workspaceDialog = document.getElementById('workspace-dialog');
+const workspaceForm = document.getElementById('workspace-form');
+const workspaceNameInput = document.getElementById('workspace-name-input');
+const workspaceContextInput = document.getElementById('workspace-context-input');
+
+const notesDialog = document.getElementById('notes-dialog');
+const notesForm = document.getElementById('notes-form');
+const notesTitleInput = document.getElementById('notes-title-input');
+const notesContentInput = document.getElementById('notes-content-input');
+
+const profileNameEl = document.getElementById('profile-name');
+const profileAvatarEl = document.getElementById('profile-avatar');
+const profilePlanEl = document.getElementById('profile-plan');
+const toastRegion = document.getElementById('toast-region');
+
+/* Progressive Enhancement Fallbacks */
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+  import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
+}
+
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e, dialog);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e, dialog)) dialog.close();
+    });
+  }
+}
+
+/* Utilities */
+function showToast(text) {
+  const item = document.createElement('div');
+  item.className = 'toast-item';
+  item.textContent = text;
+  toastRegion.appendChild(item);
+  setTimeout(() => item.remove(), 2600);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function formatInlineMarkdown(escapedLine) {
+  return escapedLine
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/_([^_]+)_/g, '<em>$1</em>');
+}
+
+function renderSafeMarkdown(rawText) {
+  const text = String(rawText || '');
+  const codeBlocks = [];
+  const withPlaceholders = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push({ lang: lang || 'text', code });
+    return `@@CODEBLOCK_${idx}@@`;
+  });
+
+  const lines = withPlaceholders.split('\n');
+  const html = [];
+  let inUl = false;
+  let inOl = false;
+  let tableRows = [];
+
+  const flushLists = () => {
+    if (inUl) {
+      html.push('</ul>');
+      inUl = false;
+    }
+    if (inOl) {
+      html.push('</ol>');
+      inOl = false;
+    }
+  };
+
+  const flushTable = () => {
+    if (tableRows.length === 0) return;
+    const rows = tableRows.filter((r) => !/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(r));
+    if (rows.length === 0) {
+      tableRows = [];
+      return;
+    }
+    const splitRow = (r) =>
+      r
+        .trim()
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => formatInlineMarkdown(escapeHtml(c.trim())));
+
+    const headerCells = splitRow(rows[0]);
+    html.push('<table><thead><tr>');
+    for (const cell of headerCells) {
+      html.push(`<th scope="col">${cell}</th>`);
+    }
+    html.push('</tr></thead><tbody>');
+    for (let i = 1; i < rows.length; i++) {
+      const cells = splitRow(rows[i]);
+      html.push('<tr>');
+      for (const cell of cells) {
+        html.push(`<td>${cell}</td>`);
+      }
+      html.push('</tr>');
+    }
+    html.push('</tbody></table>');
+    tableRows = [];
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+
+    if (/^@@CODEBLOCK_(\d+)@@$/.test(trimmed)) {
+      flushLists();
+      flushTable();
+      const idx = Number(trimmed.match(/^@@CODEBLOCK_(\d+)@@$/)[1]);
+      const block = codeBlocks[idx];
+      html.push(
+        `<pre tabindex="0"><code class="language-${escapeHtml(block.lang)}">${escapeHtml(block.code.trimEnd())}</code></pre>`
+      );
+      continue;
+    }
+
+    if (trimmed.startsWith('|') && trimmed.includes('|')) {
+      flushLists();
+      tableRows.push(rawLine);
+      continue;
+    } else {
+      flushTable();
+    }
+
+    if (!trimmed) {
+      flushLists();
+      continue;
+    }
+
+    if (trimmed.startsWith('### ')) {
+      flushLists();
+      html.push(`<h3>${formatInlineMarkdown(escapeHtml(trimmed.slice(4)))}</h3>`);
+      continue;
+    }
+    if (trimmed.startsWith('## ')) {
+      flushLists();
+      html.push(`<h2>${formatInlineMarkdown(escapeHtml(trimmed.slice(3)))}</h2>`);
+      continue;
+    }
+    if (trimmed.startsWith('# ')) {
+      flushLists();
+      html.push(`<h1>${formatInlineMarkdown(escapeHtml(trimmed.slice(2)))}</h1>`);
+      continue;
+    }
+    if (trimmed.startsWith('> ')) {
+      flushLists();
+      html.push(`<blockquote><p>${formatInlineMarkdown(escapeHtml(trimmed.slice(2)))}</p></blockquote>`);
+      continue;
+    }
+    if (/^[-*]\s+\[( |x|X)\]\s+/.test(trimmed)) {
+      if (!inUl) {
+        flushLists();
+        html.push('<ul>');
+        inUl = true;
+      }
+      const checked = /^[-*]\s+\[(x|X)\]/.test(trimmed);
+      const body = trimmed.replace(/^[-*]\s+\[( |x|X)\]\s+/, '');
+      html.push(
+        `<li><input type="checkbox" ${checked ? 'checked' : ''} disabled> ${formatInlineMarkdown(escapeHtml(body))}</li>`
+      );
+      continue;
+    }
+    if (/^[-*]\s+/.test(trimmed)) {
+      if (!inUl) {
+        flushLists();
+        html.push('<ul>');
+        inUl = true;
+      }
+      html.push(`<li>${formatInlineMarkdown(escapeHtml(trimmed.slice(2)))}</li>`);
+      continue;
+    }
+    if (/^\d+\.\s+/.test(trimmed)) {
+      if (!inOl) {
+        flushLists();
+        html.push('<ol>');
+        inOl = true;
+      }
+      const body = trimmed.replace(/^\d+\.\s+/, '');
+      html.push(`<li>${formatInlineMarkdown(escapeHtml(body))}</li>`);
+      continue;
+    }
+
+    flushLists();
+    html.push(`<p>${formatInlineMarkdown(escapeHtml(trimmed))}</p>`);
+  }
+
+  flushLists();
+  flushTable();
+  return html.join('\n');
+}
+
+function parseAssistantOutput(rawContent) {
+  let text = String(rawContent || '');
+  const docs = [];
+  let suggestions = [];
+
+  text = text.replace(/<cowork-doc\s+title="([^"]*)"(?:\s+kind="([^"]*)")?\s*>([\s\S]*?)<\/cowork-doc>/g, (_m, title, kind, body) => {
+    docs.push({
+      title: title || 'Office Deliverable',
+      kind: kind || 'document',
+      content: body.trim(),
+    });
+    return `\n[[COWORK_DOC_${docs.length - 1}]]\n`;
+  });
+
+  // Handle unclosed <cowork-doc> while streaming
+  const partialDocMatch = text.match(/<cowork-doc\s+title="([^"]*)"(?:\s+kind="([^"]*)")?\s*>([\s\S]*)$/);
+  if (partialDocMatch) {
+    docs.push({
+      title: partialDocMatch[1] || 'Drafting Deliverable...',
+      kind: partialDocMatch[2] || 'document',
+      content: partialDocMatch[3].trim(),
+      streaming: true,
+    });
+    text = text.slice(0, partialDocMatch.index) + `\n[[COWORK_DOC_${docs.length - 1}]]\n`;
+  }
+
+  text = text.replace(/<cowork-suggest>([\s\S]*?)<\/cowork-suggest>/g, (_m, jsonText) => {
+    try {
+      const parsed = JSON.parse(jsonText.trim());
+      if (Array.isArray(parsed)) suggestions = parsed.slice(0, 4);
+    } catch {
+      // Ignore partial JSON while streaming
+    }
+    return '';
+  });
+
+  // Hide partial <cowork-suggest> tag during streaming
+  text = text.replace(/<cowork-suggest>[\s\S]*$/, '');
+
+  return { text: text.trim(), docs, suggestions };
+}
+
+/* API & Health Initialization */
+function isStaticHost() {
+  return location.hostname.endsWith('github.io') || location.protocol === 'file:';
+}
+
+async function syncServerStatus() {
+  if (isStaticHost()) {
+    updateStatusUI();
+    return;
+  }
+  try {
+    const res = await fetch('./api/health');
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const data = await res.json();
+      serverHasKey = Boolean(data.hasServerKey);
+      await refreshModelOptions();
+    }
+  } catch {
+    // Static / offline mode
+  }
+  updateStatusUI();
+}
+
+async function refreshModelOptions() {
+  if (isStaticHost()) return;
+  const headers = {};
+  if (state.settings.apiKey) headers['x-anthropic-key'] = state.settings.apiKey;
+  try {
+    const res = await fetch('./api/models', { headers });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.models) && data.models.length > 0) {
+      modelSelect.innerHTML = '';
+      for (const m of data.models) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.label;
+        modelSelect.appendChild(opt);
+      }
+      if (state.settings.customModel) {
+        const exists = [...modelSelect.options].some((o) => o.value === state.settings.customModel);
+        if (!exists) {
+          const customOpt = document.createElement('option');
+          customOpt.value = state.settings.customModel;
+          customOpt.textContent = state.settings.customModel;
+          modelSelect.appendChild(customOpt);
+        }
+      }
+      modelSelect.value = [...modelSelect.options].some((o) => o.value === state.selectedModel)
+        ? state.selectedModel
+        : modelSelect.options[0].value;
+    }
+  } catch {
+    // Keep existing options
+  }
+}
+
+function hasEffectiveKey() {
+  return Boolean(state.settings.apiKey?.trim() || serverHasKey);
+}
+
+function updateStatusUI() {
+  const live = hasEffectiveKey();
+  profilePlanEl.textContent = live ? 'Pro · Claude Live' : 'Pro';
+
+  const name = state.settings.userName?.trim() || 'User';
+  profileNameEl.textContent = name;
+  profileAvatarEl.textContent = name[0].toUpperCase();
+}
+
+/* Sidebar & Workspace Rendering */
+function renderWorkspaces() {
+  workspaceListEl.innerHTML = '';
+  for (const ws of state.workspaces) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `workspace-pill-row${activeWorkspaceId === ws.id ? ' is-active' : ''}`;
+    btn.innerHTML = `<span class="workspace-badge-dot" aria-hidden="true"></span><span class="history-title">${escapeHtml(ws.name)}</span>`;
+    btn.addEventListener('click', () => {
+      activeWorkspaceId = activeWorkspaceId === ws.id ? null : ws.id;
+      renderWorkspaces();
+      renderWorkspaceBadge();
+      showToast(activeWorkspaceId ? `Workspace: ${ws.name}` : 'Exited workspace');
+    });
+    li.appendChild(btn);
+    workspaceListEl.appendChild(li);
+  }
+}
+
+function renderWorkspaceBadge() {
+  const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
+  if (ws) {
+    activeWorkspacePill.hidden = false;
+    activeWorkspaceName.textContent = ws.name;
+  } else {
+    activeWorkspacePill.hidden = true;
+  }
+}
+
+function renderHistory() {
+  historyListEl.innerHTML = '';
+  const filtered = state.threads
+    .filter((t) => (historyFilter === 'all' ? true : t.mode === historyFilter))
+    .filter((t) =>
+      searchQuery ? t.title.toLowerCase().includes(searchQuery.toLowerCase()) : true
+    )
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+
+  for (const thread of filtered) {
+    const li = document.createElement('li');
+    li.className = `history-row${thread.id === activeThreadId && !activeSubView ? ' is-active' : ''}`;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'history-item-btn';
+    btn.innerHTML = `<span class="history-title">${escapeHtml(thread.title)}</span>`;
+    btn.addEventListener('click', () => openThread(thread.id));
+
+    const badges = document.createElement('div');
+    badges.className = 'history-badges';
+
+    if (thread.unread) {
+      const dot = document.createElement('span');
+      dot.className = `history-dot${thread.mode === 'cowork' ? ' is-cowork' : ''}`;
+      dot.setAttribute('aria-hidden', 'true');
+      badges.appendChild(dot);
+    }
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = `history-action-btn${thread.pinned ? ' is-pinned' : ''}`;
+    pinBtn.setAttribute('aria-label', thread.pinned ? `Unpin ${thread.title}` : `Pin ${thread.title}`);
+    pinBtn.innerHTML = `
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="${thread.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 17v5"/>
+        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+      </svg>`;
+    pinBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      thread.pinned = !thread.pinned;
+      saveState();
+      renderHistory();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'history-action-btn';
+    delBtn.setAttribute('aria-label', `Delete ${thread.title}`);
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.threads = state.threads.filter((t) => t.id !== thread.id);
+      if (activeThreadId === thread.id) {
+        activeThreadId = null;
+      }
+      saveState();
+      renderHistory();
+      renderStage();
+    });
+
+    badges.appendChild(pinBtn);
+    badges.appendChild(delBtn);
+    li.appendChild(btn);
+    li.appendChild(badges);
+    historyListEl.appendChild(li);
+  }
+}
+
+/* Stage & Messages Rendering */
+function getActiveThread() {
+  return state.threads.find((t) => t.id === activeThreadId) || null;
+}
+
+function updateModeUI() {
+  for (const pill of document.querySelectorAll('.mode-pill')) {
+    const active = pill.dataset.mode === state.mode;
+    pill.classList.toggle('is-active', active);
+    pill.setAttribute('aria-pressed', String(active));
+  }
+
+  if (state.mode === 'chat') {
+    promptInput.placeholder = 'Ask Inera';
+    heroTitle.textContent = 'Where should we start?';
+  } else if (state.mode === 'cowork') {
+    promptInput.placeholder = 'Describe an office doc, email, table, or plan...';
+    heroTitle.textContent = 'What are we building together?';
+  } else {
+    promptInput.placeholder = 'Ask Inera, or start an office task...';
+    heroTitle.textContent = 'Where should we start?';
+  }
+}
+
+function renderHeroSuggestions() {
+  heroSuggestionsList.innerHTML = '';
+  for (const text of heroSuggestions) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'suggest-chip';
+    btn.textContent = text;
+    btn.addEventListener('click', () => {
+      promptInput.value = text;
+      syncComposerButtons();
+      sendMessage();
+    });
+    heroSuggestionsList.appendChild(btn);
+  }
+}
+
+function renderStage() {
+  updateModeUI();
+  renderWorkspaceBadge();
+  renderAttachments();
+
+  if (activeSubView) {
+    panelView.hidden = false;
+    chatScroll.hidden = true;
+    document.getElementById('composer-region').hidden = true;
+    mainContent.classList.add('has-messages');
+    renderSubView();
+    return;
+  }
+
+  panelView.hidden = true;
+  chatScroll.hidden = false;
+  document.getElementById('composer-region').hidden = false;
+
+  const thread = getActiveThread();
+  const hasMessages = Boolean(thread && thread.messages.length > 0);
+
+  conversationColumn.classList.toggle('is-hero', !hasMessages);
+  mainContent.classList.toggle('has-messages', hasMessages);
+  heroEmpty.hidden = hasMessages;
+  heroSuggestionsEl.hidden = hasMessages;
+  messagesList.hidden = !hasMessages;
+
+  if (hasMessages) {
+    renderMessages(thread);
+  } else {
+    messagesList.innerHTML = '';
+    renderHeroSuggestions();
+  }
+}
+
+function renderMessages(thread) {
+  messagesList.innerHTML = '';
+  thread.messages.forEach((msg, idx) => {
+    const row = document.createElement('div');
+    row.className = `msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`;
+
+    if (msg.role === 'user') {
+      const bubble = document.createElement('div');
+      bubble.className = 'msg-bubble-user';
+      bubble.textContent = msg.displayContent || msg.content;
+      row.appendChild(bubble);
+    } else {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg-assistant';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'assistant-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.innerHTML = `
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+          <circle cx="12" cy="12" r="5" stroke="#14594B" stroke-width="1.6"/>
+          <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8" stroke="#14594B" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>`;
+
+      const body = document.createElement('div');
+      body.className = 'assistant-body';
+
+      if (msg.streaming && !msg.content) {
+        body.innerHTML = `<div class="typing-dots" aria-label="Claude is thinking"><span></span><span></span><span></span></div>`;
+      } else {
+        const parsed = parseAssistantOutput(msg.content);
+        const parts = parsed.text.split(/\[\[COWORK_DOC_(\d+)\]\]/g);
+
+        for (let i = 0; i < parts.length; i++) {
+          if (i % 2 === 0) {
+            if (parts[i].trim()) {
+              const mdDiv = document.createElement('div');
+              mdDiv.className = 'markdown-body';
+              mdDiv.innerHTML = renderSafeMarkdown(parts[i]);
+              body.appendChild(mdDiv);
+            }
+          } else {
+            const docIdx = Number(parts[i]);
+            const doc = parsed.docs[docIdx];
+            if (doc) {
+              body.appendChild(buildCoworkDocCard(doc));
+            }
+          }
+        }
+
+        if (!msg.streaming) {
+          const actions = document.createElement('div');
+          actions.className = 'msg-meta-actions';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'micro-action-btn';
+          copyBtn.textContent = 'Copy';
+          copyBtn.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(parsed.text || msg.content);
+            showToast('Copied response');
+          });
+          actions.appendChild(copyBtn);
+
+          const toCanvasBtn = document.createElement('button');
+          toCanvasBtn.type = 'button';
+          toCanvasBtn.className = 'micro-action-btn';
+          toCanvasBtn.textContent = 'Open in Cowork Canvas';
+          toCanvasBtn.addEventListener('click', () => {
+            const doc = parsed.docs[0] || {
+              title: thread.title,
+              kind: 'document',
+              content: parsed.text || msg.content,
+            };
+            openCoworkCanvas(doc);
+          });
+          actions.appendChild(toCanvasBtn);
+          body.appendChild(actions);
+
+          if (idx === thread.messages.length - 1 && parsed.suggestions.length > 0) {
+            const sugWrap = document.createElement('div');
+            sugWrap.className = 'inline-suggestions';
+            for (const suggestion of parsed.suggestions) {
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'suggest-chip';
+              chip.textContent = suggestion;
+              chip.addEventListener('click', () => {
+                promptInput.value = suggestion;
+                syncComposerButtons();
+                sendMessage();
+              });
+              sugWrap.appendChild(chip);
+            }
+            body.appendChild(sugWrap);
+          }
+        }
+      }
+
+      wrap.appendChild(avatar);
+      wrap.appendChild(body);
+      row.appendChild(wrap);
+    }
+
+    messagesList.appendChild(row);
+  });
+
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+}
+
+function buildCoworkDocCard(doc) {
+  const card = document.createElement('div');
+  card.className = 'cowork-doc-card';
+
+  const left = document.createElement('div');
+  left.className = 'cowork-doc-card-left';
+  left.innerHTML = `
+    <div class="cowork-doc-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+      </svg>
+    </div>
+    <div class="cowork-doc-meta">
+      <div class="cowork-doc-title">${escapeHtml(doc.title)}</div>
+      <div class="cowork-doc-sub">Office Cowork · ${escapeHtml(doc.kind)}${doc.streaming ? ' (drafting...)' : ''}</div>
+    </div>`;
+
+  const openBtn = document.createElement('button');
+  openBtn.type = 'button';
+  openBtn.className = 'cowork-open-btn';
+  openBtn.textContent = 'Open Canvas';
+  openBtn.addEventListener('click', () => openCoworkCanvas(doc));
+
+  card.appendChild(left);
+  card.appendChild(openBtn);
+  return card;
+}
+
+/* Sub-views */
+function renderSubView() {
+  panelView.innerHTML = '';
+
+  const header = document.createElement('div');
+  header.className = 'panel-header';
+
+  const title = document.createElement('h1');
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'btn-secondary';
+  backBtn.textContent = 'Back to Workspace';
+  backBtn.addEventListener('click', () => {
+    activeSubView = null;
+    updateNavActiveState();
+    renderStage();
+  });
+
+  if (activeSubView === 'office') {
+    title.textContent = 'Office Cowork Hub';
+    header.append(title, backBtn);
+    panelView.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'panel-grid';
+    for (const tpl of OFFICE_TEMPLATES) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'panel-card';
+      card.innerHTML = `
+        <span class="panel-card-tag">${escapeHtml(tpl.tag)}</span>
+        <span class="panel-card-title">${escapeHtml(tpl.title)}</span>
+        <span class="panel-card-desc">${escapeHtml(tpl.desc)}</span>`;
+      card.addEventListener('click', () => {
+        activeSubView = null;
+        activeThreadId = null;
+        state.mode = tpl.mode;
+        saveState();
+        updateNavActiveState();
+        renderStage();
+        promptInput.value = tpl.prompt;
+        syncComposerButtons();
+        promptInput.focus();
+      });
+      grid.appendChild(card);
+    }
+    panelView.appendChild(grid);
+  } else if (activeSubView === 'library') {
+    title.textContent = 'Saved Cowork Library';
+    header.append(title, backBtn);
+    panelView.appendChild(header);
+
+    if (state.library.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'field-hint';
+      empty.textContent = 'Deliverables you save from the Cowork Canvas will appear here for quick reuse and export.';
+      panelView.appendChild(empty);
+      return;
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'panel-grid';
+    for (const item of state.library) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'panel-card';
+      card.innerHTML = `
+        <span class="panel-card-tag">${escapeHtml(item.kind || 'document')}</span>
+        <span class="panel-card-title">${escapeHtml(item.title)}</span>
+        <span class="panel-card-desc">${escapeHtml(item.content.slice(0, 120))}...</span>`;
+      card.addEventListener('click', () => {
+        activeSubView = null;
+        updateNavActiveState();
+        renderStage();
+        openCoworkCanvas(item);
+      });
+      grid.appendChild(card);
+    }
+    panelView.appendChild(grid);
+  } else if (activeSubView === 'scheduled') {
+    title.textContent = 'Scheduled Office Briefs';
+    header.append(title, backBtn);
+    panelView.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'panel-grid';
+    for (const sched of state.scheduled) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'panel-card';
+      card.innerHTML = `
+        <span class="panel-card-tag">${escapeHtml(sched.cadence)}</span>
+        <span class="panel-card-title">${escapeHtml(sched.title)}</span>
+        <span class="panel-card-desc">${escapeHtml(sched.desc)}</span>`;
+      card.addEventListener('click', () => {
+        activeSubView = null;
+        activeThreadId = null;
+        state.mode = 'cowork';
+        saveState();
+        updateNavActiveState();
+        renderStage();
+        promptInput.value = sched.prompt;
+        syncComposerButtons();
+        sendMessage();
+      });
+      grid.appendChild(card);
+    }
+    panelView.appendChild(grid);
+  } else if (activeSubView === 'suggestions') {
+    title.textContent = 'Smart Office Suggestions';
+    header.append(title, backBtn);
+    panelView.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'panel-grid';
+    for (const text of heroSuggestions) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'panel-card';
+      card.innerHTML = `
+        <span class="panel-card-tag">Suggested Workflow</span>
+        <span class="panel-card-title">${escapeHtml(text)}</span>
+        <span class="panel-card-desc">Click to launch in Merged Chat + Office Cowork mode.</span>`;
+      card.addEventListener('click', () => {
+        activeSubView = null;
+        activeThreadId = null;
+        state.mode = 'merged';
+        updateNavActiveState();
+        renderStage();
+        promptInput.value = text;
+        syncComposerButtons();
+        sendMessage();
+      });
+      grid.appendChild(card);
+    }
+    panelView.appendChild(grid);
+  }
+}
+
+function updateNavActiveState() {
+  for (const btn of document.querySelectorAll('.nav-item[data-view]')) {
+    btn.classList.toggle('is-active', btn.dataset.view === activeSubView);
+  }
+  newChatBtn.classList.toggle('is-active', !activeSubView && !activeThreadId);
+}
+
+/* Cowork Canvas */
+function openCoworkCanvas(doc) {
+  activeCanvasDoc = {
+    title: doc.title || 'Office Deliverable',
+    kind: doc.kind || 'document',
+    content: doc.content || '',
+  };
+  canvasTitleInput.value = activeCanvasDoc.title;
+  canvasKindBadge.textContent = activeCanvasDoc.kind;
+  canvasEditor.value = activeCanvasDoc.content;
+  canvasPreview.innerHTML = renderSafeMarkdown(activeCanvasDoc.content || '_Start typing or ask Inera in Office Cowork mode to draft here._');
+  coworkCanvas.hidden = false;
+  toggleCanvasBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeCoworkCanvas() {
+  coworkCanvas.hidden = true;
+  toggleCanvasBtn.setAttribute('aria-expanded', 'false');
+}
+
+function setCanvasMode(editMode) {
+  canvasEditMode = editMode;
+  canvasPreviewTab.classList.toggle('is-active', !editMode);
+  canvasPreviewTab.setAttribute('aria-pressed', String(!editMode));
+  canvasEditTab.classList.toggle('is-active', editMode);
+  canvasEditTab.setAttribute('aria-pressed', String(editMode));
+  canvasPreview.hidden = editMode;
+  canvasEditor.hidden = !editMode;
+  if (!editMode) {
+    activeCanvasDoc.content = canvasEditor.value;
+    canvasPreview.innerHTML = renderSafeMarkdown(activeCanvasDoc.content);
+  }
+}
+
+/* Attachments */
+function renderAttachments() {
+  attachmentStrip.innerHTML = '';
+  if (pendingAttachments.length === 0) {
+    attachmentStrip.hidden = true;
+    return;
+  }
+  attachmentStrip.hidden = false;
+  pendingAttachments.forEach((att, idx) => {
+    const chip = document.createElement('span');
+    chip.className = 'attachment-chip';
+    chip.innerHTML = `<span>${escapeHtml(att.name)}</span>`;
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'context-clear-btn';
+    rm.setAttribute('aria-label', `Remove ${att.name}`);
+    rm.textContent = '×';
+    rm.addEventListener('click', () => {
+      pendingAttachments.splice(idx, 1);
+      renderAttachments();
+    });
+    chip.appendChild(rm);
+    attachmentStrip.appendChild(chip);
+  });
+}
+
+/* Chat & Streaming Claude API Brain */
+function openThread(id) {
+  activeThreadId = id;
+  activeSubView = null;
+  const thread = getActiveThread();
+  if (thread) {
+    thread.unread = false;
+    state.mode = thread.mode || state.mode;
+    saveState();
+    // If thread already has a cowork doc, load it silently into canvas state
+    for (let i = thread.messages.length - 1; i >= 0; i--) {
+      if (thread.messages[i].role === 'assistant') {
+        const parsed = parseAssistantOutput(thread.messages[i].content);
+        if (parsed.docs[0]) {
+          activeCanvasDoc = parsed.docs[0];
+          break;
+        }
+      }
+    }
+  }
+  updateNavActiveState();
+  renderHistory();
+  renderStage();
+  closeMobileDrawer();
+}
+
+function startNewChat() {
+  activeThreadId = null;
+  activeSubView = null;
+  updateNavActiveState();
+  renderHistory();
+  renderStage();
+  promptInput.focus();
+  closeMobileDrawer();
+}
+
+function autoResizeTextarea() {
+  promptInput.style.height = 'auto';
+  promptInput.style.height = `${Math.min(promptInput.scrollHeight, 160)}px`;
+}
+
+function syncComposerButtons() {
+  const hasText = promptInput.value.trim().length > 0 || pendingAttachments.length > 0;
+  sendBtn.hidden = isGenerating || !hasText;
+  voiceBtn.hidden = isGenerating || hasText;
+  stopBtn.hidden = !isGenerating;
+  autoResizeTextarea();
+}
+
+function buildLocalPreviewReply(rawText = '', mode = 'merged') {
+  const topic = rawText.trim().slice(0, 80) || 'your office workflow';
+  const lower = rawText.toLowerCase();
+
+  if (mode === 'chat') {
+    return (
+      `Here is a structured breakdown for **${topic}**.\n\n` +
+      `### Key Takeaways\n` +
+      `- **Clarity first:** Keep the primary goal, decision, and owner visible at the top.\n` +
+      `- **Merged workflow:** Continue refining in chat or open the **Cowork Canvas** anytime to edit a polished deliverable.\n` +
+      `- **Suggested next steps:** Pick a follow-up chip below to turn this into an email, table, or checklist.\n\n` +
+      `<cowork-suggest>["Convert this into an executive memo", "Build a 2-week action plan table", "Draft a team kickoff email"]</cowork-suggest>`
+    );
+  }
+
+  if (lower.includes('email')) {
+    return (
+      `I’ve drafted a send-ready email for **${topic}** in the **Cowork Canvas**.\n\n` +
+      `<cowork-doc title="Stakeholder Update Email" kind="email">\n` +
+      `# Subject: Weekly Progress & Next Steps — ${topic}\n\n` +
+      `Hi Team,\n\n` +
+      `Here is a quick snapshot of where we stand this week:\n\n` +
+      `- **Completed:** Core scope aligned and initial deliverables drafted.\n` +
+      `- **In Progress:** Finalizing timelines, owners, and stakeholder review.\n` +
+      `- **Decision Needed:** Please confirm sign-off by Thursday at 3:00 PM.\n\n` +
+      `Best regards,\n` +
+      `${state.settings.userName || 'Team Lead'}\n` +
+      `</cowork-doc>\n\n` +
+      `<cowork-suggest>["Make the tone warmer", "Shorten to 4 bullet points", "Turn action items into a table"]</cowork-suggest>`
+    );
+  }
+
+  return (
+    `I’ve drafted a structured deliverable for **${topic}** and opened it in the **Cowork Canvas** on the right so you can edit or export it directly.\n\n` +
+    `<cowork-doc title="Office Cowork Brief" kind="plan">\n` +
+    `# Office Cowork Brief: ${topic}\n\n` +
+    `## 1. Objective\n` +
+    `Align team deliverables, priorities, and next actions using a single merged Chat + Office Cowork flow.\n\n` +
+    `## 2. Action Plan\n` +
+    `| Workstream | Owner | Deliverable | Target |\n` +
+    `| --- | --- | --- | --- |\n` +
+    `| Discovery & Scope | Product Lead | Requirements summary & constraints | Day 1 |\n` +
+    `| Draft Execution | Operations | Structured memo & stakeholder table | Day 2 |\n` +
+    `| Review & Sign-off | Team Lead | Final edits, approval & send-out | Day 3 |\n\n` +
+    `## 3. Immediate Checklist\n` +
+    `- [ ] Confirm stakeholders and decision deadline\n` +
+    `- [ ] Attach supporting notes or CSV context via the \`+\` button\n` +
+    `- [ ] Export final brief to Markdown from the Cowork Canvas\n` +
+    `</cowork-doc>\n\n` +
+    `<cowork-suggest>["Turn this into a formal client email", "Add budget & risk columns to the table", "Summarize into 3 executive bullets"]</cowork-suggest>`
+  );
+}
+
+async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, signal) {
+  const fullText = buildLocalPreviewReply(rawText, mode);
+  const chunks = fullText.match(/.{1,18}(\s|$)|\S+/g) || [fullText];
+  for (const chunk of chunks) {
+    if (signal?.aborted) break;
+    assistantMsg.content += chunk;
+    renderMessages(thread);
+    const parsed = parseAssistantOutput(assistantMsg.content);
+    if (parsed.docs[0]) {
+      openCoworkCanvas(parsed.docs[0]);
+    }
+    await new Promise((r) => setTimeout(r, 14));
+  }
+}
+
+async function sendMessage(overridePrompt = null) {
+  if (isGenerating) return;
+  const rawText = (overridePrompt !== null ? overridePrompt : promptInput.value).trim();
+  if (!rawText && pendingAttachments.length === 0) return;
+
+  const canUseLive = hasEffectiveKey();
+  const useDemo = !canUseLive && state.settings.demoFallback;
+
+  if (!canUseLive && !useDemo) {
+    showToast('Please connect your Claude API key in Settings.');
+    openSettingsDialog();
+    return;
+  }
+
+  let fullUserContent = rawText;
+  if (pendingAttachments.length > 0) {
+    const attText = pendingAttachments
+      .map((a) => `\n\n--- Attached Context: ${a.name} ---\n${a.content}`)
+      .join('');
+    fullUserContent = (rawText || 'Please review the attached office context.') + attText;
+  }
+
+  let thread = getActiveThread();
+  if (!thread) {
+    thread = {
+      id: `thread-${Date.now()}`,
+      title: (rawText || pendingAttachments[0]?.name || 'New Workspace Chat').slice(0, 52),
+      mode: state.mode,
+      pinned: false,
+      unread: false,
+      workspaceId: activeWorkspaceId,
+      updatedAt: Date.now(),
+      messages: [],
+    };
+    state.threads.unshift(thread);
+    activeThreadId = thread.id;
+  }
+
+  thread.mode = state.mode;
+  thread.updatedAt = Date.now();
+  thread.messages.push({
+    role: 'user',
+    content: fullUserContent,
+    displayContent: rawText || `Attached: ${pendingAttachments.map((a) => a.name).join(', ')}`,
+  });
+
+  const assistantMsg = { role: 'assistant', content: '', streaming: true };
+  thread.messages.push(assistantMsg);
+
+  if (overridePrompt === null) {
+    promptInput.value = '';
+    pendingAttachments = [];
+  }
+
+  isGenerating = true;
+  syncComposerButtons();
+  updateNavActiveState();
+  renderHistory();
+  renderStage();
+
+  const activeWs = state.workspaces.find((w) => w.id === (thread.workspaceId || activeWorkspaceId));
+  const payloadMessages = thread.messages
+    .slice(0, -1)
+    .map((m) => ({ role: m.role, content: m.content }));
+
+  currentAbortController = new AbortController();
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.settings.apiKey?.trim()) {
+    headers['x-anthropic-key'] = state.settings.apiKey.trim();
+  }
+
+  try {
+    if (isStaticHost() && !canUseLive) {
+      await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal);
+    } else {
+      const res = await fetch('./api/chat', {
+        method: 'POST',
+        headers,
+        signal: currentAbortController.signal,
+        body: JSON.stringify({
+          messages: payloadMessages,
+          model: modelSelect.value || state.selectedModel,
+          mode: state.mode,
+          workspaceContext: activeWs?.context || '',
+          customTone: state.settings.customTone || '',
+          demo: useDemo,
+        }),
+      });
+
+      if (!res.ok) {
+        if ((res.status === 404 || res.status === 405) && useDemo) {
+          await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `Server returned ${res.status}`);
+        }
+      } else {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const dataLine = line.split('\n').find((l) => l.startsWith('data: '));
+            if (!dataLine) continue;
+            const evt = JSON.parse(dataLine.slice(6));
+            if (evt.type === 'delta') {
+              assistantMsg.content += evt.text;
+              renderMessages(thread);
+              const parsed = parseAssistantOutput(assistantMsg.content);
+              if (parsed.docs[0]) {
+                openCoworkCanvas(parsed.docs[0]);
+              }
+            } else if (evt.type === 'error') {
+              throw new Error(evt.message);
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      if (useDemo) {
+        await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController?.signal);
+      } else {
+        assistantMsg.content += `\n\n> **Error:** ${err.message}`;
+        showToast(err.message);
+      }
+    }
+  } finally {
+    assistantMsg.streaming = false;
+    isGenerating = false;
+    currentAbortController = null;
+    saveState();
+    syncComposerButtons();
+    renderMessages(thread);
+  }
+}
+
+/* Sidebar Collapse & Mobile Drawer */
+function closeMobileDrawer() {
+  appShell.classList.remove('is-mobile-open');
+  sidebarScrim.hidden = true;
+}
+
+collapseSidebarBtn.addEventListener('click', () => {
+  if (window.matchMedia('(max-width: 960px)').matches) {
+    closeMobileDrawer();
+  } else {
+    appShell.classList.add('is-sidebar-collapsed');
+    collapseSidebarBtn.setAttribute('aria-expanded', 'false');
+    expandSidebarBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+
+expandSidebarBtn.addEventListener('click', () => {
+  if (window.matchMedia('(max-width: 960px)').matches) {
+    appShell.classList.add('is-mobile-open');
+    sidebarScrim.hidden = false;
+  } else {
+    appShell.classList.remove('is-sidebar-collapsed');
+    collapseSidebarBtn.setAttribute('aria-expanded', 'true');
+    expandSidebarBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+sidebarScrim.addEventListener('click', closeMobileDrawer);
+
+/* Navigation & Dialogs */
+toggleSearchBtn.addEventListener('click', () => {
+  const isHidden = sidebarSearchBox.hidden;
+  sidebarSearchBox.hidden = !isHidden;
+  toggleSearchBtn.setAttribute('aria-expanded', String(isHidden));
+  if (isHidden) {
+    sidebarSearchInput.focus();
+  } else {
+    sidebarSearchInput.value = '';
+    searchQuery = '';
+    renderHistory();
+  }
+});
+
+sidebarSearchInput.addEventListener('input', () => {
+  searchQuery = sidebarSearchInput.value;
+  renderHistory();
+});
+
+newChatBtn.addEventListener('click', startNewChat);
+brandHomeBtn.addEventListener('click', startNewChat);
+
+for (const navBtn of document.querySelectorAll('.nav-item[data-view]')) {
+  navBtn.addEventListener('click', () => {
+    activeSubView = navBtn.dataset.view;
+    updateNavActiveState();
+    renderHistory();
+    renderStage();
+    closeMobileDrawer();
+  });
+}
+
+clearWorkspaceBtn.addEventListener('click', () => {
+  activeWorkspaceId = null;
+  renderWorkspaces();
+  renderWorkspaceBadge();
+});
+
+/* Mode Switcher */
+for (const pill of document.querySelectorAll('.mode-pill')) {
+  pill.addEventListener('click', () => {
+    state.mode = pill.dataset.mode;
+    saveState();
+    updateModeUI();
+  });
+}
+
+modelSelect.addEventListener('change', () => {
+  state.selectedModel = modelSelect.value;
+  saveState();
+});
+
+/* Composer Events */
+promptInput.addEventListener('input', syncComposerButtons);
+promptInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+composerForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  sendMessage();
+});
+
+stopBtn.addEventListener('click', () => {
+  currentAbortController?.abort();
+});
+
+/* Voice Dictation */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.addEventListener('result', (e) => {
+    const transcript = e.results?.[0]?.[0]?.transcript || '';
+    if (transcript) {
+      promptInput.value = (promptInput.value ? `${promptInput.value} ` : '') + transcript;
+      syncComposerButtons();
+    }
+  });
+  recognition.addEventListener('end', () => {
+    voiceBtn.classList.remove('is-listening');
+  });
+}
+
+voiceBtn.addEventListener('click', () => {
+  if (!recognition) {
+    showToast('Voice dictation is not supported in this browser.');
+    return;
+  }
+  if (voiceBtn.classList.contains('is-listening')) {
+    recognition.stop();
+  } else {
+    voiceBtn.classList.add('is-listening');
+    recognition.start();
+  }
+});
+
+/* Attach & Popovers */
+document.getElementById('menu-upload-file').addEventListener('click', () => {
+  document.getElementById('attach-popover').hidePopover?.();
+  hiddenFileInput.click();
+});
+
+hiddenFileInput.addEventListener('change', async () => {
+  const file = hiddenFileInput.files?.[0];
+  if (!file) return;
+  const content = await file.text();
+  pendingAttachments.push({ name: file.name, content: content.slice(0, 24000) });
+  hiddenFileInput.value = '';
+  renderAttachments();
+  syncComposerButtons();
+});
+
+document.getElementById('menu-paste-notes').addEventListener('click', () => {
+  document.getElementById('attach-popover').hidePopover?.();
+  notesTitleInput.value = '';
+  notesContentInput.value = '';
+  notesDialog.showModal();
+});
+
+document.getElementById('menu-insert-template').addEventListener('click', () => {
+  document.getElementById('attach-popover').hidePopover?.();
+  activeSubView = 'office';
+  updateNavActiveState();
+  renderStage();
+});
+
+for (const opt of document.querySelectorAll('.filter-option')) {
+  opt.addEventListener('click', () => {
+    historyFilter = opt.dataset.filter;
+    for (const o of document.querySelectorAll('.filter-option')) {
+      o.classList.toggle('is-selected', o === opt);
+    }
+    document.getElementById('history-filter-popover').hidePopover?.();
+    renderHistory();
+  });
+}
+
+document.getElementById('more-open-canvas').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  openCoworkCanvas(activeCanvasDoc);
+});
+
+document.getElementById('more-toggle-demo').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  state.settings.demoFallback = !state.settings.demoFallback;
+  saveState();
+  updateStatusUI();
+  showToast(state.settings.demoFallback ? 'Demo Preview enabled' : 'Demo Preview disabled');
+});
+
+document.getElementById('more-export-chat').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  const thread = getActiveThread();
+  if (!thread || thread.messages.length === 0) {
+    showToast('Open a conversation first to export.');
+    return;
+  }
+  const md = thread.messages
+    .map((m) => `### ${m.role === 'user' ? 'You' : 'INERA'}\n\n${m.content}`)
+    .join('\n\n---\n\n');
+  downloadTextFile(`${thread.title.replace(/[^\w-]+/g, '_')}.md`, md);
+});
+
+document.getElementById('more-clear-history').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  state.threads = [];
+  activeThreadId = null;
+  saveState();
+  renderHistory();
+  renderStage();
+  showToast('Conversation history cleared');
+});
+
+/* Cowork Canvas Controls */
+toggleCanvasBtn.addEventListener('click', () => {
+  if (coworkCanvas.hidden) {
+    openCoworkCanvas(activeCanvasDoc);
+  } else {
+    closeCoworkCanvas();
+  }
+});
+
+canvasCloseBtn.addEventListener('click', closeCoworkCanvas);
+canvasPreviewTab.addEventListener('click', () => setCanvasMode(false));
+canvasEditTab.addEventListener('click', () => setCanvasMode(true));
+
+canvasTitleInput.addEventListener('input', () => {
+  activeCanvasDoc.title = canvasTitleInput.value;
+});
+
+canvasEditor.addEventListener('input', () => {
+  activeCanvasDoc.content = canvasEditor.value;
+});
+
+canvasCopyBtn.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(canvasEditor.value || activeCanvasDoc.content);
+  showToast('Deliverable copied');
+});
+
+canvasDownloadBtn.addEventListener('click', () => {
+  const filename = `${(canvasTitleInput.value || 'cowork-doc').replace(/[^\w-]+/g, '_')}.md`;
+  downloadTextFile(filename, canvasEditor.value || activeCanvasDoc.content);
+});
+
+canvasSaveBtn.addEventListener('click', () => {
+  const content = canvasEditor.value || activeCanvasDoc.content;
+  if (!content.trim()) {
+    showToast('Canvas is empty.');
+    return;
+  }
+  state.library.unshift({
+    id: `lib-${Date.now()}`,
+    title: canvasTitleInput.value || 'Office Deliverable',
+    kind: activeCanvasDoc.kind || 'document',
+    content,
+    savedAt: Date.now(),
+  });
+  saveState();
+  showToast('Saved to Library');
+});
+
+for (const chip of document.querySelectorAll('.refine-chip')) {
+  chip.addEventListener('click', () => {
+    const content = canvasEditor.value || activeCanvasDoc.content;
+    if (!content.trim()) {
+      showToast('Draft or open a document first.');
+      return;
+    }
+    const prompt = `${chip.dataset.refine}\n\nCurrent document (${canvasTitleInput.value}):\n\n${content}`;
+    sendMessage(prompt);
+  });
+}
+
+function downloadTextFile(filename, content) {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const EXTRA_SUGGESTION_SETS = [
+  [
+    'Draft an executive memo from messy notes',
+    'Build a Q4 project tracker table with owners',
+    'Write a calm, clear client status update email',
+    'Turn meeting transcript into decisions & tasks',
+  ],
+  [
+    'Create a vendor comparison matrix with scoring',
+    'Summarize weekly wins & blockers for leadership',
+    'Draft a clean team onboarding SOP checklist',
+    'Write a polite follow-up email for pending approval',
+  ],
+];
+let suggestionSetIdx = 0;
+
+/* Refresh Smart Suggestions */
+refreshSuggestionsBtn.addEventListener('click', async () => {
+  if (!isStaticHost()) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.settings.apiKey?.trim()) headers['x-anthropic-key'] = state.settings.apiKey.trim();
+    const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
+    try {
+      const res = await fetch('./api/suggest', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ topic: ws?.name || '', mode: state.mode }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+          heroSuggestions = data.suggestions;
+          renderHeroSuggestions();
+          showToast(data.source === 'claude' ? 'Refreshed via Claude' : 'Suggestions refreshed');
+          return;
+        }
+      }
+    } catch {
+      // Fallback to rotating curated suggestions
+    }
+  }
+  suggestionSetIdx = (suggestionSetIdx + 1) % EXTRA_SUGGESTION_SETS.length;
+  heroSuggestions = [...EXTRA_SUGGESTION_SETS[suggestionSetIdx]];
+  renderHeroSuggestions();
+  showToast('Suggestions refreshed');
+});
+
+/* Settings, Workspace, and Notes Dialogs */
+function openSettingsDialog() {
+  apiKeyInput.value = state.settings.apiKey || '';
+  userNameInput.value = state.settings.userName || 'Sunil Rawat';
+  customModelInput.value = state.settings.customModel || '';
+  customToneInput.value = state.settings.customTone || '';
+  demoModeCheckbox.checked = Boolean(state.settings.demoFallback);
+  settingsDialog.showModal();
+}
+
+openOfficeHubPill.addEventListener('click', () => {
+  activeSubView = activeSubView === 'office' ? null : 'office';
+  updateNavActiveState();
+  renderHistory();
+  renderStage();
+});
+document.getElementById('open-settings-btn').addEventListener('click', openSettingsDialog);
+document.getElementById('profile-settings-btn').addEventListener('click', openSettingsDialog);
+document.getElementById('close-settings-x').addEventListener('click', () => settingsDialog.close());
+
+clearKeyBtn.addEventListener('click', () => {
+  apiKeyInput.value = '';
+  state.settings.apiKey = '';
+  saveState();
+  updateStatusUI();
+  showToast('API key cleared from browser');
+});
+
+settingsDialog.addEventListener('close', async () => {
+  if (settingsDialog.returnValue === 'save') {
+    state.settings.apiKey = apiKeyInput.value.trim();
+    state.settings.userName = userNameInput.value.trim() || 'Sunil Rawat';
+    state.settings.customModel = customModelInput.value.trim();
+    state.settings.customTone = customToneInput.value.trim();
+    state.settings.demoFallback = demoModeCheckbox.checked;
+    if (state.settings.customModel) {
+      state.selectedModel = state.settings.customModel;
+    }
+    saveState();
+    await refreshModelOptions();
+    updateStatusUI();
+    showToast('Settings saved');
+  }
+  settingsDialog.returnValue = '';
+});
+
+document.getElementById('new-workspace-btn').addEventListener('click', () => {
+  workspaceNameInput.value = '';
+  workspaceContextInput.value = '';
+  workspaceDialog.showModal();
+});
+
+document.getElementById('close-workspace-x').addEventListener('click', () => workspaceDialog.close());
+
+workspaceDialog.addEventListener('close', () => {
+  if (workspaceDialog.returnValue === 'create') {
+    const name = workspaceNameInput.value.trim();
+    if (name) {
+      const ws = {
+        id: `ws-${Date.now()}`,
+        name,
+        context: workspaceContextInput.value.trim(),
+      };
+      state.workspaces.unshift(ws);
+      activeWorkspaceId = ws.id;
+      saveState();
+      renderWorkspaces();
+      renderWorkspaceBadge();
+      showToast(`Created workspace "${name}"`);
+    }
+  }
+  workspaceDialog.returnValue = '';
+});
+
+document.getElementById('close-notes-x').addEventListener('click', () => notesDialog.close());
+
+notesDialog.addEventListener('close', () => {
+  if (notesDialog.returnValue === 'attach') {
+    const content = notesContentInput.value.trim();
+    if (content) {
+      pendingAttachments.push({
+        name: notesTitleInput.value.trim() || 'Office Notes',
+        content,
+      });
+      renderAttachments();
+      syncComposerButtons();
+    }
+  }
+  notesDialog.returnValue = '';
+});
+
+/* Boot */
+renderWorkspaces();
+renderHistory();
+renderStage();
+syncComposerButtons();
+syncServerStatus();
