@@ -138,9 +138,9 @@ button {
 .inera-logo {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   line-height: 1;
-  color: #14594b;
+  color: #0e4a3b;
   padding: 2px 0;
 }
 
@@ -151,47 +151,28 @@ button {
 }
 
 .inera-wordmark {
-  font-size: 1.18rem;
-  font-weight: 600;
-  letter-spacing: 0.25em;
-  line-height: 1;
-  color: #14594b;
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 0.96;
+  color: #0e4a3b;
 }
 
 .inera-tm {
-  font-size: 0.45rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   line-height: 1;
   margin-top: 1px;
-  color: #14594b;
+  color: #0e4a3b;
 }
 
 .inera-subline {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  margin-top: 2px;
-  margin-inline-end: 9px;
-  font-size: 0.58rem;
-  color: #206959;
-}
-
-.inera-by {
-  font-weight: 600;
-}
-
-.inera-absolute {
-  display: inline-flex;
-  align-items: baseline;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-
-.inera-bloom {
-  display: inline-block;
-  vertical-align: -1.5px;
-  margin: 0 0.5px;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #355c50;
 }
 
 .sidebar-top-actions {
