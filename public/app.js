@@ -1727,33 +1727,124 @@ voiceBtn.addEventListener('click', () => {
 });
 
 /* Attach & Popovers */
+const attachMenuBtn = document.getElementById('attach-menu-btn');
+const attachPopover = document.getElementById('attach-popover');
+const driveDialog = document.getElementById('drive-dialog');
+const driveUrlInput = document.getElementById('drive-url-input');
+const driveFileList = document.getElementById('drive-file-list');
+
+const SAMPLE_DRIVE_FILES = [
+  { name: 'Q4_Sales_Report.csv', meta: 'Google Sheets · Updated today', content: 'Region,Target,Actual\nNorth,420000,448500\nWest,310000,298200\nSouth,265000,281000' },
+  { name: '2026_Budget_Forecast.xlsx', meta: 'Drive Spreadsheet · Finance', content: 'Quarter,Budget,Forecast,Notes\nQ1,120000,118500,On track\nQ2,145000,149000,Expanded team' },
+  { name: 'Client_Proposal_Notes.md', meta: 'Google Docs · Shared', content: '# Client Proposal Notes\n- Rollout starts Week 1\n- Onboarding workshop included' },
+  { name: 'Grower_Onboarding_SOP.docx', meta: 'Google Docs · Operations', content: 'Standard onboarding checklist for new partner growers and field teams.' },
+];
+
+function positionPopoverToTrigger(popoverEl, triggerEl) {
+  if (!popoverEl || !triggerEl) return;
+  const rect = triggerEl.getBoundingClientRect();
+  const menuW = popoverEl.offsetWidth || 236;
+  const menuH = popoverEl.offsetHeight || 220;
+  const gap = 8;
+
+  let left = rect.left;
+  if (left + menuW > window.innerWidth - 12) {
+    left = Math.max(12, rect.right - menuW);
+  }
+
+  let top;
+  if (rect.top >= menuH + gap + 12) {
+    top = rect.top - menuH - gap;
+  } else {
+    top = Math.min(window.innerHeight - menuH - 12, rect.bottom + gap);
+  }
+
+  popoverEl.style.left = `${Math.round(left)}px`;
+  popoverEl.style.top = `${Math.round(Math.max(12, top))}px`;
+}
+
+for (const pop of document.querySelectorAll('.floating-menu[popover]')) {
+  const trigger = document.querySelector(`[popovertarget="${pop.id}"]`);
+  pop.addEventListener('toggle', (e) => {
+    const isOpen = e.newState === 'open';
+    if (pop === attachPopover) {
+      attachMenuBtn.classList.toggle('is-open', isOpen);
+    }
+    if (isOpen && trigger) {
+      requestAnimationFrame(() => positionPopoverToTrigger(pop, trigger));
+    }
+  });
+}
+
 document.getElementById('menu-upload-file').addEventListener('click', () => {
-  document.getElementById('attach-popover').hidePopover?.();
+  attachPopover.hidePopover?.();
   hiddenFileInput.click();
 });
 
 hiddenFileInput.addEventListener('change', async () => {
-  const file = hiddenFileInput.files?.[0];
-  if (!file) return;
-  const content = await file.text();
-  pendingAttachments.push({ name: file.name, content: content.slice(0, 24000) });
+  const files = [...(hiddenFileInput.files || [])];
+  if (files.length === 0) return;
+  for (const file of files) {
+    let content = '';
+    if (file.type.startsWith('text/') || /\.(csv|md|txt|json|log)$/i.test(file.name)) {
+      content = (await file.text()).slice(0, 24000);
+    } else {
+      content = `[Attached file: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)]`;
+    }
+    pendingAttachments.push({ name: file.name, content });
+  }
   hiddenFileInput.value = '';
   renderAttachments();
   syncComposerButtons();
+  promptInput.focus();
+});
+
+document.getElementById('menu-add-drive').addEventListener('click', () => {
+  attachPopover.hidePopover?.();
+  driveUrlInput.value = '';
+  driveFileList.innerHTML = '';
+  for (const item of SAMPLE_DRIVE_FILES) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'drive-file-row';
+    row.innerHTML = `<span>${escapeHtml(item.name)}</span><span class="drive-file-meta">${escapeHtml(item.meta)}</span>`;
+    row.addEventListener('click', () => {
+      pendingAttachments.push({ name: `Drive: ${item.name}`, content: item.content });
+      renderAttachments();
+      syncComposerButtons();
+      driveDialog.close();
+      promptInput.focus();
+      showToast(`Added ${item.name} from Drive`);
+    });
+    driveFileList.appendChild(row);
+  }
+  driveDialog.showModal();
 });
 
 document.getElementById('menu-paste-notes').addEventListener('click', () => {
-  document.getElementById('attach-popover').hidePopover?.();
+  attachPopover.hidePopover?.();
   notesTitleInput.value = '';
   notesContentInput.value = '';
   notesDialog.showModal();
 });
 
+document.getElementById('menu-analyze-excel').addEventListener('click', () => {
+  attachPopover.hidePopover?.();
+  promptInput.value = 'Analyze this Excel / CSV data and summarize key numbers in a clean table: ';
+  syncComposerButtons();
+  promptInput.focus();
+});
+
 document.getElementById('menu-insert-template').addEventListener('click', () => {
-  document.getElementById('attach-popover').hidePopover?.();
+  attachPopover.hidePopover?.();
   activeSubView = 'office';
   updateNavActiveState();
   renderStage();
+});
+
+document.getElementById('menu-open-daily').addEventListener('click', () => {
+  attachPopover.hidePopover?.();
+  openDailyCanvas();
 });
 
 for (const opt of document.querySelectorAll('.filter-option')) {
@@ -2003,6 +2094,23 @@ notesDialog.addEventListener('close', () => {
     }
   }
   notesDialog.returnValue = '';
+});
+
+document.getElementById('close-drive-x').addEventListener('click', () => driveDialog.close());
+
+driveDialog.addEventListener('close', () => {
+  if (driveDialog.returnValue === 'attach') {
+    const url = driveUrlInput.value.trim();
+    if (url) {
+      pendingAttachments.push({
+        name: 'Drive Link',
+        content: `Google Drive reference: ${url}`,
+      });
+      renderAttachments();
+      syncComposerButtons();
+    }
+  }
+  driveDialog.returnValue = '';
 });
 
 /* Boot */

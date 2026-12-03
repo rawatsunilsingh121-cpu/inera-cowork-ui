@@ -1401,13 +1401,15 @@ button {
 
 /* Native Popover Menus */
 .floating-menu {
+  position: fixed;
+  inset: auto;
   margin: 0;
   padding: 6px;
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 16px;
   background: #ffffff;
   box-shadow: var(--shadow-menu);
-  min-width: 210px;
+  min-width: 230px;
 }
 
 .floating-menu:is(:popover-open, .\:popover-open) {
@@ -1418,12 +1420,94 @@ button {
 
 .menu-item {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
   text-align: left;
   padding: 8px 12px;
-  min-block-size: 34px;
-  border-radius: 9px;
-  font-size: 0.85rem;
+  min-block-size: 36px;
+  border-radius: 10px;
+  font-size: 0.855rem;
   color: var(--text-primary);
+}
+
+.menu-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.menu-chevron {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.menu-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #14594b;
+  margin-inline-start: auto;
+}
+
+.menu-divider {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 4px 8px;
+}
+
+.composer-plus-btn svg {
+  transition: transform 0.16s ease;
+}
+
+.composer-plus-btn.is-open {
+  background: var(--bg-sidebar);
+  color: var(--text-primary);
+}
+
+.composer-plus-btn.is-open svg {
+  transform: rotate(45deg);
+}
+
+.composer-plus-btn.is-open .plus-dot {
+  display: none;
+}
+
+.field-label-text {
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.drive-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drive-file-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  text-align: left;
+  font-size: 0.83rem;
+  color: var(--text-primary);
+}
+
+.drive-file-row:hover {
+  background: #fff;
+  border-color: rgba(20, 89, 75, 0.35);
+}
+
+.drive-file-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
 }
 
 .menu-item:hover {
