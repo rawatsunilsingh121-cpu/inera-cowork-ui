@@ -86,12 +86,13 @@
               </button>
             </li>
             <li>
-              <button type="button" class="nav-item" data-view="scheduled" id="nav-scheduled-btn">
+              <button type="button" class="nav-item" id="nav-daily-btn" aria-expanded="false" aria-controls="daily-canvas">
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="9"/>
-                  <path d="M12 7v5l3 2"/>
+                  <rect x="3" y="4" width="18" height="17" rx="3"/>
+                  <path d="M8 2v4M16 2v4M3 10h18"/>
                 </svg>
-                <span>Scheduled</span>
+                <span>Daily</span>
+                <span class="nav-count-badge" id="daily-count-badge" hidden>0</span>
               </button>
             </li>
             <li>
@@ -185,6 +186,10 @@
         </div>
 
         <div class="stage-header-right">
+          <button type="button" class="status-pill-btn" id="toggle-daily-pill" aria-expanded="false" aria-controls="daily-canvas">
+            <span class="daily-pill-dot" id="daily-pill-dot" aria-hidden="true"></span>
+            <span id="daily-pill-label">Daily</span>
+          </button>
           <button type="button" class="status-pill-btn" id="open-office-hub-pill">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="7" width="18" height="13" rx="2"/>
@@ -329,6 +334,57 @@
               <button type="button" class="refine-chip" data-refine="Rewrite this as a polished, send-ready client email.">Make email</button>
               <button type="button" class="refine-chip" data-refine="Add risks, blockers, and next-step checkboxes.">Add risks &amp; tasks</button>
             </div>
+          </div>
+        </aside>
+
+        <!-- Right Slide-In Daily Check-In Canvas -->
+        <aside class="daily-canvas" id="daily-canvas" aria-label="Daily Check-In Canvas" hidden>
+          <div class="daily-canvas-header">
+            <h2 class="daily-canvas-heading">Daily Canvas</h2>
+            <button type="button" class="icon-btn icon-btn-sm" id="daily-close-btn" aria-label="Close Daily Canvas">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6 6 18"/>
+                <path d="m6 6 12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="daily-canvas-body">
+            <!-- Botanical Daily Visual Card -->
+            <div class="daily-banner" id="daily-banner">
+              <div class="daily-banner-content">
+                <span class="daily-date-label" id="daily-date-label">DEC 4 · DAILY CHECK-IN</span>
+                <div class="daily-ring-wrap">
+                  <svg class="daily-ring" viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
+                    <circle class="daily-ring-track" cx="32" cy="32" r="26"/>
+                    <circle class="daily-ring-fill" id="daily-ring-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="120"/>
+                  </svg>
+                  <div class="daily-ring-text">
+                    <span class="daily-pending-num" id="daily-pending-num">0</span>
+                    <span class="daily-pending-sub" id="daily-pending-sub">Pending</span>
+                  </div>
+                </div>
+              </div>
+              <svg class="daily-botanical-art" viewBox="0 0 120 120" width="116" height="116" fill="none" aria-hidden="true">
+                <path d="M108 12C84 36 62 66 44 108" stroke="#14594B" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M92 28C76 22 64 26 58 36C72 40 84 37 92 28Z" stroke="#14594B" stroke-width="1.2" fill="rgba(20,89,75,0.06)"/>
+                <path d="M77 48C92 44 104 49 110 59C96 63 84 58 77 48Z" stroke="#14594B" stroke-width="1.2" fill="rgba(20,89,75,0.06)"/>
+                <path d="M67 62C50 56 38 61 32 72C46 76 58 72 67 62Z" stroke="#14594B" stroke-width="1.2" fill="rgba(20,89,75,0.06)"/>
+                <path d="M56 80C72 78 84 84 90 95C75 98 63 92 56 80Z" stroke="#14594B" stroke-width="1.2" fill="rgba(20,89,75,0.06)"/>
+                <path d="M46 98C31 94 20 99 14 110C28 113 39 108 46 98Z" stroke="#14594B" stroke-width="1.2" fill="rgba(20,89,75,0.06)"/>
+              </svg>
+            </div>
+
+            <div class="daily-task-list" id="daily-task-list"></div>
+
+            <div class="daily-empty-state" id="daily-empty-state" hidden>
+              <p class="daily-empty-title">All caught up for today</p>
+              <p class="daily-empty-desc">Any task you run on notes, CSV, or office briefs will appear here until you tick it off.</p>
+            </div>
+          </div>
+
+          <div class="daily-canvas-footer">
+            <span>Tick a box when completed to clear it from your daily list.</span>
           </div>
         </aside>
       </div>

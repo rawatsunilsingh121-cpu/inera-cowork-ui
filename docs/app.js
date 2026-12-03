@@ -52,20 +52,47 @@ const OFFICE_TEMPLATES = [
   },
 ];
 
-const DEFAULT_SCHEDULED = [
+const STARTER_DAILY_TASKS = [
   {
-    id: 'sched-1',
-    cadence: 'Every Monday · 9:00 AM',
-    title: 'Weekly Team Priorities Brief',
-    desc: 'Generate a clean Monday kickoff agenda and priority table.',
-    prompt: 'Prepare a Monday Weekly Team Priorities Brief with top 3 goals, blockers check, and owner table.',
+    id: 'daily-1',
+    title: 'Q4 Sales Analysis',
+    dataUsed: 'Q4_Sales_Report.csv',
+    usedDate: 'Dec 3',
+    threadId: 'starter-1',
+    doc: {
+      title: 'Q4 Sales Analysis',
+      kind: 'table',
+      content:
+        '# Q4 Sales Analysis\n\n' +
+        'Source data: `Q4_Sales_Report.csv` (Dec 3)\n\n' +
+        '| Region | Q4 Target | Actual | Variance |\n' +
+        '| --- | --- | --- | --- |\n' +
+        '| North | \$420,000 | \$448,500 | +6.8% |\n' +
+        '| West | \$310,000 | \$298,200 | -3.8% |\n' +
+        '| South | \$265,000 | \$281,000 | +6.0% |\n\n' +
+        '## Next Steps\n' +
+        '- [ ] Review West region pipeline adjustments\n' +
+        '- [ ] Share final summary with leadership\n',
+    },
   },
   {
-    id: 'sched-2',
-    cadence: 'Every Friday · 4:30 PM',
-    title: 'Friday Stakeholder Digest',
-    desc: 'Summarize shipped work, metrics, and next week focus into an email.',
-    prompt: 'Create a Friday Stakeholder Digest email template summarizing wins, metrics, and next week priorities.',
+    id: 'daily-2',
+    title: 'Client Proposal Brief',
+    dataUsed: 'Meeting_Notes.md',
+    usedDate: 'Dec 3',
+    threadId: 'starter-2',
+    doc: {
+      title: 'Client Proposal Brief',
+      kind: 'document',
+      content:
+        '# Client Proposal Brief\n\n' +
+        'Source data: `Meeting_Notes.md` (Dec 3)\n\n' +
+        '## Summary\n' +
+        'Follow-up scope covering rollout timeline, onboarding support, and Q1 milestones discussed in the client call.\n\n' +
+        '## Checklist\n' +
+        '- [ ] Confirm final pricing tier\n' +
+        '- [ ] Send proposal email to stakeholder\n',
+    },
   },
 ];
 
@@ -162,15 +189,13 @@ function loadState() {
         threads: Array.isArray(parsed.threads) ? parsed.threads : [...STARTER_THREADS],
         workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
         library: Array.isArray(parsed.library) ? parsed.library : [],
-        scheduled: Array.isArray(parsed.scheduled) ? parsed.scheduled : [...DEFAULT_SCHEDULED],
+        dailyTasks: Array.isArray(parsed.dailyTasks) ? parsed.dailyTasks : [...STARTER_DAILY_TASKS],
         settings: {
           apiKey: parsed.settings?.apiKey || '',
           userName: parsed.settings?.userName || 'Sunil Rawat',
-          customModel: parsed.settings?.customModel || '',
           customTone: parsed.settings?.customTone || '',
           demoFallback: parsed.settings?.demoFallback ?? true,
         },
-        selectedModel: parsed.selectedModel || 'claude-sonnet-4-5',
         mode: parsed.mode || 'merged',
       };
     }
@@ -181,15 +206,13 @@ function loadState() {
     threads: [...STARTER_THREADS],
     workspaces: [],
     library: [],
-    scheduled: [...DEFAULT_SCHEDULED],
+    dailyTasks: [...STARTER_DAILY_TASKS],
     settings: {
       apiKey: '',
       userName: 'Sunil Rawat',
-      customModel: '',
       customTone: '',
       demoFallback: true,
     },
-    selectedModel: 'claude-sonnet-4-5',
     mode: 'merged',
   };
 }
@@ -197,7 +220,7 @@ function loadState() {
 const state = loadState();
 let activeThreadId = null;
 let activeWorkspaceId = null;
-let activeSubView = null; // null | 'library' | 'office' | 'scheduled' | 'suggestions'
+let activeSubView = null; // null | 'library' | 'office' | 'suggestions'
 let historyFilter = 'all';
 let searchQuery = '';
 let pendingAttachments = [];
@@ -216,9 +239,8 @@ function saveState() {
         threads: state.threads,
         workspaces: state.workspaces,
         library: state.library,
-        scheduled: state.scheduled,
+        dailyTasks: state.dailyTasks,
         settings: state.settings,
-        selectedModel: state.selectedModel,
         mode: state.mode,
       })
     );
@@ -263,8 +285,22 @@ const stopBtn = document.getElementById('stop-btn');
 const attachmentStrip = document.getElementById('attachment-strip');
 const hiddenFileInput = document.getElementById('hidden-file-input');
 
+const navDailyBtn = document.getElementById('nav-daily-btn');
+const dailyCountBadge = document.getElementById('daily-count-badge');
+const toggleDailyPill = document.getElementById('toggle-daily-pill');
+const dailyPillDot = document.getElementById('daily-pill-dot');
+const dailyPillLabel = document.getElementById('daily-pill-label');
 const openOfficeHubPill = document.getElementById('open-office-hub-pill');
 const toggleCanvasBtn = document.getElementById('toggle-canvas-btn');
+
+const dailyCanvas = document.getElementById('daily-canvas');
+const dailyCloseBtn = document.getElementById('daily-close-btn');
+const dailyDateLabel = document.getElementById('daily-date-label');
+const dailyRingFill = document.getElementById('daily-ring-fill');
+const dailyPendingNum = document.getElementById('daily-pending-num');
+const dailyPendingSub = document.getElementById('daily-pending-sub');
+const dailyTaskList = document.getElementById('daily-task-list');
+const dailyEmptyState = document.getElementById('daily-empty-state');
 
 const coworkCanvas = document.getElementById('cowork-canvas');
 const canvasKindBadge = document.getElementById('canvas-kind-badge');
@@ -323,12 +359,27 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
 }
 
 /* Utilities */
-function showToast(text) {
+function showToast(text, onUndo = null) {
   const item = document.createElement('div');
   item.className = 'toast-item';
-  item.textContent = text;
+  const span = document.createElement('span');
+  span.textContent = text;
+  item.appendChild(span);
+
+  if (typeof onUndo === 'function') {
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'toast-undo-btn';
+    undoBtn.textContent = 'Undo';
+    undoBtn.addEventListener('click', () => {
+      onUndo();
+      item.remove();
+    });
+    item.appendChild(undoBtn);
+  }
+
   toastRegion.appendChild(item);
-  setTimeout(() => item.remove(), 2600);
+  setTimeout(() => item.remove(), onUndo ? 4000 : 2600);
 }
 
 function escapeHtml(str) {
@@ -953,35 +1004,6 @@ function renderSubView() {
       grid.appendChild(card);
     }
     panelView.appendChild(grid);
-  } else if (activeSubView === 'scheduled') {
-    title.textContent = 'Scheduled Office Briefs';
-    header.append(title, backBtn);
-    panelView.appendChild(header);
-
-    const grid = document.createElement('div');
-    grid.className = 'panel-grid';
-    for (const sched of state.scheduled) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'panel-card';
-      card.innerHTML = `
-        <span class="panel-card-tag">${escapeHtml(sched.cadence)}</span>
-        <span class="panel-card-title">${escapeHtml(sched.title)}</span>
-        <span class="panel-card-desc">${escapeHtml(sched.desc)}</span>`;
-      card.addEventListener('click', () => {
-        activeSubView = null;
-        activeThreadId = null;
-        state.mode = 'cowork';
-        saveState();
-        updateNavActiveState();
-        renderStage();
-        promptInput.value = sched.prompt;
-        syncComposerButtons();
-        sendMessage();
-      });
-      grid.appendChild(card);
-    }
-    panelView.appendChild(grid);
   } else if (activeSubView === 'suggestions') {
     title.textContent = 'Smart Office Suggestions';
     header.append(title, backBtn);
@@ -996,7 +1018,7 @@ function renderSubView() {
       card.innerHTML = `
         <span class="panel-card-tag">Suggested Workflow</span>
         <span class="panel-card-title">${escapeHtml(text)}</span>
-        <span class="panel-card-desc">Click to launch in Merged Chat + Office Cowork mode.</span>`;
+        <span class="panel-card-desc">Click to launch directly with INERA.</span>`;
       card.addEventListener('click', () => {
         activeSubView = null;
         activeThreadId = null;
@@ -1020,8 +1042,9 @@ function updateNavActiveState() {
   newChatBtn.classList.toggle('is-active', !activeSubView && !activeThreadId);
 }
 
-/* Cowork Canvas */
+/* Cowork Canvas & Daily Check-In Canvas */
 function openCoworkCanvas(doc) {
+  closeDailyCanvas();
   activeCanvasDoc = {
     title: doc.title || 'Office Deliverable',
     kind: doc.kind || 'document',
@@ -1038,6 +1061,126 @@ function openCoworkCanvas(doc) {
 function closeCoworkCanvas() {
   coworkCanvas.hidden = true;
   toggleCanvasBtn.setAttribute('aria-expanded', 'false');
+}
+
+function formatShortDate(date = new Date()) {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function renderDailyCanvas() {
+  const count = state.dailyTasks.length;
+  const todayLabel = formatShortDate(new Date()).toUpperCase();
+  dailyDateLabel.textContent = `${todayLabel} · DAILY CHECK-IN`;
+  dailyPendingNum.textContent = String(count);
+  dailyPendingSub.textContent = count === 0 ? 'Clear' : 'Pending';
+
+  const circumference = 2 * Math.PI * 26;
+  const ratio = count === 0 ? 1 : Math.max(0.18, 1 - count / Math.max(count + 2, 4));
+  dailyRingFill.setAttribute('stroke-dasharray', circumference.toFixed(2));
+  dailyRingFill.setAttribute('stroke-dashoffset', (circumference * (1 - ratio)).toFixed(2));
+
+  dailyCountBadge.textContent = String(count);
+  dailyCountBadge.hidden = count === 0;
+  dailyPillDot.classList.toggle('is-clear', count === 0);
+  dailyPillLabel.textContent = count > 0 ? `Daily (${count})` : 'Daily';
+
+  dailyTaskList.innerHTML = '';
+  dailyEmptyState.hidden = count > 0;
+
+  for (const task of state.dailyTasks) {
+    const card = document.createElement('div');
+    card.className = 'daily-task-card';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'daily-check-input';
+    checkbox.setAttribute('aria-label', `Mark ${task.title} as completed`);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) {
+        completeDailyTask(task.id, card);
+      }
+    });
+
+    const info = document.createElement('div');
+    info.className = 'daily-task-info';
+    info.innerHTML = `
+      <div class="daily-task-title">${escapeHtml(task.title)}</div>
+      <div class="daily-task-question">Is this task completed?</div>
+      <div class="daily-task-data">You used this task on ${escapeHtml(task.dataUsed)} (${escapeHtml(task.usedDate)})</div>
+    `;
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'daily-open-btn';
+    openBtn.textContent = 'Open Canvas';
+    openBtn.addEventListener('click', () => {
+      if (task.doc) {
+        openCoworkCanvas(task.doc);
+      } else if (task.threadId) {
+        openThread(task.threadId);
+      } else {
+        openCoworkCanvas({ title: task.title, kind: 'document', content: `# ${task.title}\n\nData: ${task.dataUsed}` });
+      }
+    });
+
+    card.appendChild(checkbox);
+    card.appendChild(info);
+    card.appendChild(openBtn);
+    dailyTaskList.appendChild(card);
+  }
+}
+
+function completeDailyTask(taskId, cardEl) {
+  const index = state.dailyTasks.findIndex((t) => t.id === taskId);
+  if (index === -1) return;
+  const [removed] = state.dailyTasks.splice(index, 1);
+  cardEl.classList.add('is-completing');
+
+  setTimeout(() => {
+    saveState();
+    renderDailyCanvas();
+    showToast(`Completed "${removed.title}"`, () => {
+      state.dailyTasks.splice(Math.min(index, state.dailyTasks.length), 0, removed);
+      saveState();
+      renderDailyCanvas();
+    });
+  }, 210);
+}
+
+function recordDailyTask({ title, dataUsed, doc, threadId }) {
+  const cleanTitle = (title || 'Office Task').slice(0, 56);
+  const existing = state.dailyTasks.find((t) => t.title.toLowerCase() === cleanTitle.toLowerCase());
+  const entry = {
+    id: existing?.id || `daily-${Date.now()}`,
+    title: cleanTitle,
+    dataUsed: dataUsed || 'Workspace Notes',
+    usedDate: formatShortDate(new Date()),
+    threadId: threadId || existing?.threadId || null,
+    doc: doc || existing?.doc || null,
+  };
+  if (existing) {
+    Object.assign(existing, entry);
+  } else {
+    state.dailyTasks.unshift(entry);
+  }
+  saveState();
+  renderDailyCanvas();
+}
+
+function openDailyCanvas() {
+  closeCoworkCanvas();
+  renderDailyCanvas();
+  dailyCanvas.hidden = false;
+  navDailyBtn.classList.add('is-active');
+  navDailyBtn.setAttribute('aria-expanded', 'true');
+  toggleDailyPill.setAttribute('aria-expanded', 'true');
+}
+
+function closeDailyCanvas() {
+  dailyCanvas.hidden = true;
+  navDailyBtn.classList.remove('is-active');
+  navDailyBtn.setAttribute('aria-expanded', 'false');
+  toggleDailyPill.setAttribute('aria-expanded', 'false');
 }
 
 function setCanvasMode(editMode) {
@@ -1250,6 +1393,8 @@ async function sendMessage(overridePrompt = null) {
   const assistantMsg = { role: 'assistant', content: '', streaming: true };
   thread.messages.push(assistantMsg);
 
+  const attachedNames = pendingAttachments.map((a) => a.name).join(', ');
+
   if (overridePrompt === null) {
     promptInput.value = '';
     pendingAttachments = [];
@@ -1339,6 +1484,15 @@ async function sendMessage(overridePrompt = null) {
     assistantMsg.streaming = false;
     isGenerating = false;
     currentAbortController = null;
+    const parsedFinal = parseAssistantOutput(assistantMsg.content);
+    if (parsedFinal.docs[0] || attachedNames) {
+      recordDailyTask({
+        title: parsedFinal.docs[0]?.title || thread.title,
+        dataUsed: attachedNames || rawText.slice(0, 36) || 'Workspace Chat',
+        doc: parsedFinal.docs[0] || null,
+        threadId: thread.id,
+      });
+    }
     saveState();
     syncComposerButtons();
     renderMessages(thread);
@@ -1395,6 +1549,25 @@ sidebarSearchInput.addEventListener('input', () => {
 
 newChatBtn.addEventListener('click', startNewChat);
 brandHomeBtn.addEventListener('click', startNewChat);
+
+navDailyBtn.addEventListener('click', () => {
+  if (dailyCanvas.hidden) {
+    openDailyCanvas();
+  } else {
+    closeDailyCanvas();
+  }
+  closeMobileDrawer();
+});
+
+toggleDailyPill.addEventListener('click', () => {
+  if (dailyCanvas.hidden) {
+    openDailyCanvas();
+  } else {
+    closeDailyCanvas();
+  }
+});
+
+dailyCloseBtn.addEventListener('click', closeDailyCanvas);
 
 for (const navBtn of document.querySelectorAll('.nav-item[data-view]')) {
   navBtn.addEventListener('click', () => {
@@ -1745,5 +1918,9 @@ notesDialog.addEventListener('close', () => {
 renderWorkspaces();
 renderHistory();
 renderStage();
+renderDailyCanvas();
 syncComposerButtons();
 syncServerStatus();
+if (state.dailyTasks.length > 0 && window.innerWidth > 960) {
+  openDailyCanvas();
+}
