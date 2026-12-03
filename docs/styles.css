@@ -1833,6 +1833,7 @@ dialog::backdrop {
 }
 
 .task-graph-bar-fill {
+  display: block;
   height: 100%;
   border-radius: var(--radius-pill);
   transition: width 0.3s ease;

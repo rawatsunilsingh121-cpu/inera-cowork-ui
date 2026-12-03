@@ -367,7 +367,6 @@ const notesContentInput = document.getElementById('notes-content-input');
 
 const profileNameEl = document.getElementById('profile-name');
 const profileAvatarEl = document.getElementById('profile-avatar');
-const profilePlanEl = document.getElementById('profile-plan');
 const toastRegion = document.getElementById('toast-region');
 
 /* Progressive Enhancement Fallbacks */
@@ -649,9 +648,6 @@ function hasEffectiveKey() {
 }
 
 function updateStatusUI() {
-  const live = hasEffectiveKey();
-  profilePlanEl.textContent = live ? 'Pro · Claude Live' : 'Pro';
-
   const name = state.settings.userName?.trim() || 'User';
   profileNameEl.textContent = name;
   profileAvatarEl.textContent = name[0].toUpperCase();
