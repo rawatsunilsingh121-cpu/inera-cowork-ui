@@ -715,22 +715,8 @@ function getActiveThread() {
 }
 
 function updateModeUI() {
-  for (const pill of document.querySelectorAll('.mode-pill')) {
-    const active = pill.dataset.mode === state.mode;
-    pill.classList.toggle('is-active', active);
-    pill.setAttribute('aria-pressed', String(active));
-  }
-
-  if (state.mode === 'chat') {
-    promptInput.placeholder = 'Ask Inera';
-    heroTitle.textContent = 'Where should we start?';
-  } else if (state.mode === 'cowork') {
-    promptInput.placeholder = 'Describe an office doc, email, table, or plan...';
-    heroTitle.textContent = 'What are we building together?';
-  } else {
-    promptInput.placeholder = 'Ask Inera, or start an office task...';
-    heroTitle.textContent = 'Where should we start?';
-  }
+  promptInput.placeholder = 'Ask Inera anything...';
+  heroTitle.textContent = 'Where should we start?';
 }
 
 function renderHeroSuggestions() {
@@ -1183,15 +1169,19 @@ function syncComposerButtons() {
 function buildLocalPreviewReply(rawText = '', mode = 'merged') {
   const topic = rawText.trim().slice(0, 80) || 'your office workflow';
   const lower = rawText.toLowerCase();
+  const isOfficeDeliverable =
+    mode === 'cowork' ||
+    /\b(email|memo|brief|table|matrix|plan|checklist|sop|report|proposal|summary|summarize|draft|notes|schedule|tracker|scorecard|agenda)\b/.test(
+      lower
+    );
 
-  if (mode === 'chat') {
+  if (!isOfficeDeliverable) {
     return (
-      `Here is a structured breakdown for **${topic}**.\n\n` +
-      `### Key Takeaways\n` +
-      `- **Clarity first:** Keep the primary goal, decision, and owner visible at the top.\n` +
-      `- **Merged workflow:** Continue refining in chat or open the **Cowork Canvas** anytime to edit a polished deliverable.\n` +
-      `- **Suggested next steps:** Pick a follow-up chip below to turn this into an email, table, or checklist.\n\n` +
-      `<cowork-suggest>["Convert this into an executive memo", "Build a 2-week action plan table", "Draft a team kickoff email"]</cowork-suggest>`
+      `Here is a clear breakdown for **${topic}**.\n\n` +
+      `### Key Points\n` +
+      `- **Direct answer:** Start with the core goal and clarify any constraints before acting.\n` +
+      `- **Next step:** If you’d like this turned into a polished document, email, or action table, just ask or pick a suggestion below.\n\n` +
+      `<cowork-suggest>["Turn this into an executive memo", "Build a quick action plan table", "Draft a team update email"]</cowork-suggest>`
     );
   }
 
@@ -1459,15 +1449,6 @@ clearWorkspaceBtn.addEventListener('click', () => {
   renderWorkspaces();
   renderWorkspaceBadge();
 });
-
-/* Mode Switcher */
-for (const pill of document.querySelectorAll('.mode-pill')) {
-  pill.addEventListener('click', () => {
-    state.mode = pill.dataset.mode;
-    saveState();
-    updateModeUI();
-  });
-}
 
 modelSelect.addEventListener('change', () => {
   state.selectedModel = modelSelect.value;

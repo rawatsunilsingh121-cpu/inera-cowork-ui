@@ -76,14 +76,20 @@ function buildSystemPrompt({ mode = 'merged', workspaceContext = '', customTone 
 
 function buildDemoReply(lastUserText = '', mode = 'merged') {
   const topic = lastUserText.trim().slice(0, 80) || 'your office workflow';
-  if (mode === 'chat') {
+  const lower = lastUserText.toLowerCase();
+  const isOfficeDeliverable =
+    mode === 'cowork' ||
+    /\b(email|memo|brief|table|matrix|plan|checklist|sop|report|proposal|summary|summarize|draft|notes|schedule|tracker|scorecard|agenda)\b/.test(
+      lower
+    );
+
+  if (!isOfficeDeliverable) {
     return (
-      `Here is a structured breakdown for **${topic}**.\n\n` +
-      `### Key Takeaways\n` +
-      `- **Clarity first:** Keep the main decision and owner visible at the top.\n` +
-      `- **Merged workflow:** You can keep discussing here in chat or open the **Cowork Canvas** anytime to edit a polished deliverable.\n` +
-      `- **Next steps:** Pick one of the suggested follow-ups below to turn this into an email, table, or action plan.\n\n` +
-      `<cowork-suggest>["Convert this into an executive memo", "Build a 2-week action plan table", "Draft a team kickoff email"]</cowork-suggest>`
+      `Here is a clear breakdown for **${topic}**.\n\n` +
+      `### Key Points\n` +
+      `- **Direct answer:** Start with the core goal and clarify any constraints before acting.\n` +
+      `- **Next step:** If you’d like this turned into a polished document, email, or action table, just ask or pick a suggestion below.\n\n` +
+      `<cowork-suggest>["Turn this into an executive memo", "Build a quick action plan table", "Draft a team update email"]</cowork-suggest>`
     );
   }
 
