@@ -201,15 +201,15 @@ app.post('/api/chat', async (req, res) => {
   if (demo || !apiKey) {
     const lastUser = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content || '';
     const fullText = buildDemoReply(lastUser, mode);
-    const chunks = fullText.match(/.{1,18}(\s|$)|\S+/g) || [fullText];
+    const chunks = fullText.match(/[\s\S]{1,20}/g) || [fullText];
     let closed = false;
-    req.on('close', () => {
-      closed = true;
+    res.on('close', () => {
+      if (!res.writableEnded) closed = true;
     });
     for (const chunk of chunks) {
       if (closed) break;
       sendEvent({ type: 'delta', text: chunk });
-      await new Promise((r) => setTimeout(r, 14));
+      await new Promise((r) => setTimeout(r, 10));
     }
     sendEvent({ type: 'done', demo: true });
     return res.end();
@@ -217,7 +217,9 @@ app.post('/api/chat', async (req, res) => {
 
   const client = new Anthropic({ apiKey });
   const abortController = new AbortController();
-  req.on('close', () => abortController.abort());
+  res.on('close', () => {
+    if (!res.writableEnded) abortController.abort();
+  });
 
   try {
     const stream = client.messages.stream(

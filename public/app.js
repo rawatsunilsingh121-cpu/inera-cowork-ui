@@ -1225,7 +1225,7 @@ function buildLocalPreviewReply(rawText = '', mode = 'merged') {
 
 async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, signal) {
   const fullText = buildLocalPreviewReply(rawText, mode);
-  const chunks = fullText.match(/.{1,18}(\s|$)|\S+/g) || [fullText];
+  const chunks = fullText.match(/[\s\S]{1,20}/g) || [fullText];
   for (const chunk of chunks) {
     if (signal?.aborted) break;
     assistantMsg.content += chunk;
@@ -1234,7 +1234,7 @@ async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, sign
     if (parsed.docs[0]) {
       openCoworkCanvas(parsed.docs[0]);
     }
-    await new Promise((r) => setTimeout(r, 14));
+    await new Promise((r) => setTimeout(r, 10));
   }
 }
 
