@@ -343,6 +343,7 @@ const canvasEditor = document.getElementById('canvas-editor');
 const canvasPreviewTab = document.getElementById('canvas-preview-tab');
 const canvasEditTab = document.getElementById('canvas-edit-tab');
 const canvasCopyBtn = document.getElementById('canvas-copy-btn');
+const canvasCsvBtn = document.getElementById('canvas-csv-btn');
 const canvasDownloadBtn = document.getElementById('canvas-download-btn');
 const canvasSaveBtn = document.getElementById('canvas-save-btn');
 const canvasCloseBtn = document.getElementById('canvas-close-btn');
@@ -364,6 +365,10 @@ const notesDialog = document.getElementById('notes-dialog');
 const notesForm = document.getElementById('notes-form');
 const notesTitleInput = document.getElementById('notes-title-input');
 const notesContentInput = document.getElementById('notes-content-input');
+
+const commandDialog = document.getElementById('command-dialog');
+const commandInput = document.getElementById('command-input');
+const commandResults = document.getElementById('command-results');
 
 const profileNameEl = document.getElementById('profile-name');
 const profileAvatarEl = document.getElementById('profile-avatar');
@@ -431,8 +436,80 @@ function formatInlineMarkdown(escapedLine) {
     .replace(/_([^_]+)_/g, '<em>$1</em>');
 }
 
-function renderSafeMarkdown(rawText) {
+function parseCsv(text) {
+  const rows = [];
+  let currentRow = [];
+  let currentCell = '';
+  let inQuotes = false;
+  const input = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    const next = input[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        currentCell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        currentCell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+    } else if (ch === '\n') {
+      currentRow.push(currentCell.trim());
+      if (currentRow.some((c) => c !== '')) rows.push(currentRow);
+      currentRow = [];
+      currentCell = '';
+    } else {
+      currentCell += ch;
+    }
+  }
+  currentRow.push(currentCell.trim());
+  if (currentRow.some((c) => c !== '')) rows.push(currentRow);
+  return rows;
+}
+
+function markdownTableToCsv(mdText) {
+  const lines = String(mdText || '').split('\n');
+  const tableLines = [];
+  let inTable = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('|') && trimmed.includes('|')) {
+      inTable = true;
+      if (!/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(trimmed)) {
+        tableLines.push(trimmed);
+      }
+    } else if (inTable) {
+      break;
+    }
+  }
+
+  if (tableLines.length === 0) return '';
+  return tableLines
+    .map((row) =>
+      row
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((cell) => {
+          const clean = cell.trim();
+          return /[",\n]/.test(clean) ? `"${clean.replaceAll('"', '""')}"` : clean;
+        })
+        .join(',')
+    )
+    .join('\n');
+}
+
+function renderSafeMarkdown(rawText, { interactiveCheckboxes = false } = {}) {
   const text = String(rawText || '');
+  let taskCheckboxIndex = 0;
   const codeBlocks = [];
   const withPlaceholders = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
     const idx = codeBlocks.length;
@@ -545,9 +622,16 @@ function renderSafeMarkdown(rawText) {
       }
       const checked = /^[-*]\s+\[(x|X)\]/.test(trimmed);
       const body = trimmed.replace(/^[-*]\s+\[( |x|X)\]\s+/, '');
-      html.push(
-        `<li><input type="checkbox" ${checked ? 'checked' : ''} disabled> ${formatInlineMarkdown(escapeHtml(body))}</li>`
-      );
+      const idx = taskCheckboxIndex++;
+      if (interactiveCheckboxes) {
+        html.push(
+          `<li class="${checked ? 'is-checked-item' : ''}"><input type="checkbox" class="canvas-task-check" data-task-idx="${idx}" ${checked ? 'checked' : ''} aria-label="${escapeHtml(body)}"> ${formatInlineMarkdown(escapeHtml(body))}</li>`
+        );
+      } else {
+        html.push(
+          `<li><input type="checkbox" ${checked ? 'checked' : ''} disabled> ${formatInlineMarkdown(escapeHtml(body))}</li>`
+        );
+      }
       continue;
     }
     if (/^[-*]\s+/.test(trimmed)) {
@@ -1073,6 +1157,20 @@ function updateNavActiveState() {
 }
 
 /* Cowork Canvas & Daily Check-In Canvas */
+function syncCanvasControls() {
+  if (canvasCsvBtn) {
+    canvasCsvBtn.hidden = !markdownTableToCsv(activeCanvasDoc.content);
+  }
+}
+
+function renderCanvasPreview() {
+  canvasPreview.innerHTML = renderSafeMarkdown(
+    activeCanvasDoc.content || '_Start typing or ask Inera in Office Cowork mode to draft here._',
+    { interactiveCheckboxes: true }
+  );
+  syncCanvasControls();
+}
+
 function openCoworkCanvas(doc) {
   closeDailyCanvas();
   activeCanvasDoc = {
@@ -1083,7 +1181,7 @@ function openCoworkCanvas(doc) {
   canvasTitleInput.value = activeCanvasDoc.title;
   canvasKindBadge.textContent = activeCanvasDoc.kind;
   canvasEditor.value = activeCanvasDoc.content;
-  canvasPreview.innerHTML = renderSafeMarkdown(activeCanvasDoc.content || '_Start typing or ask Inera in Office Cowork mode to draft here._');
+  renderCanvasPreview();
   coworkCanvas.hidden = false;
   toggleCanvasBtn.setAttribute('aria-expanded', 'true');
 }
@@ -1284,9 +1382,32 @@ function setCanvasMode(editMode) {
   canvasEditor.hidden = !editMode;
   if (!editMode) {
     activeCanvasDoc.content = canvasEditor.value;
-    canvasPreview.innerHTML = renderSafeMarkdown(activeCanvasDoc.content);
+    renderCanvasPreview();
   }
 }
+
+canvasPreview.addEventListener('change', (e) => {
+  const cb = e.target.closest('input.canvas-task-check');
+  if (!cb) return;
+  const targetIdx = Number(cb.dataset.taskIdx);
+  let seen = 0;
+  const updated = activeCanvasDoc.content
+    .split('\n')
+    .map((line) => {
+      if (/^\s*[-*]\s+\[( |x|X)\]\s+/.test(line)) {
+        const current = seen++;
+        if (current === targetIdx) {
+          return line.replace(/\[(?: |x|X)\]/, cb.checked ? '[x]' : '[ ]');
+        }
+      }
+      return line;
+    })
+    .join('\n');
+
+  activeCanvasDoc.content = updated;
+  canvasEditor.value = updated;
+  renderCanvasPreview();
+});
 
 /* Attachments */
 function renderAttachments() {
@@ -1299,7 +1420,14 @@ function renderAttachments() {
   pendingAttachments.forEach((att, idx) => {
     const chip = document.createElement('span');
     chip.className = 'attachment-chip';
-    chip.innerHTML = `<span>${escapeHtml(att.name)}</span>`;
+    let label = att.name;
+    if (/\.csv$/i.test(att.name)) {
+      const parsed = parseCsv(att.content);
+      if (parsed.length > 1) {
+        label = `${att.name} · ${parsed.length - 1} rows × ${parsed[0].length} cols`;
+      }
+    }
+    chip.innerHTML = `<span>${escapeHtml(label)}</span>`;
     const rm = document.createElement('button');
     rm.type = 'button';
     rm.className = 'context-clear-btn';
@@ -1363,7 +1491,61 @@ function syncComposerButtons() {
   autoResizeTextarea();
 }
 
-function buildLocalPreviewReply(rawText = '', mode = 'merged') {
+function buildCsvAnalysisDoc(att) {
+  const rows = parseCsv(att.content);
+  if (rows.length === 0) return null;
+  const headers = rows[0];
+  const dataRows = rows.slice(1, 26);
+  const escapePipe = (val) => String(val || '').replaceAll('|', '\\|');
+  const mdHeader = `| ${headers.map(escapePipe).join(' | ')} |`;
+  const mdSep = `| ${headers.map(() => '---').join(' | ')} |`;
+  const mdBody = dataRows
+    .map((r) => `| ${headers.map((_h, idx) => escapePipe(r[idx] ?? '')).join(' | ')} |`)
+    .join('\n');
+
+  const totals = [];
+  for (let c = 0; c < headers.length; c++) {
+    const nums = rows
+      .slice(1)
+      .map((r) => Number(String(r[c] || '').replace(/[$,%\s]/g, '')))
+      .filter((n) => Number.isFinite(n) && String(rows[1]?.[c] || '').trim() !== '');
+    if (nums.length > 0 && nums.length >= Math.ceil((rows.length - 1) / 2)) {
+      const sum = nums.reduce((a, b) => a + b, 0);
+      totals.push(`- **${headers[c]} total:** ${sum.toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
+    }
+  }
+
+  const cleanName = att.name.replace(/^Drive:\s*/i, '');
+  const summarySection = totals.length > 0 ? `\n## Key Totals\n${totals.join('\n')}\n` : '';
+  return {
+    title: cleanName,
+    kind: 'table',
+    content:
+      `# ${cleanName}\n\n` +
+      `Parsed **${Math.max(0, rows.length - 1)} data rows** across **${headers.length} columns**.\n` +
+      summarySection +
+      `\n## Spreadsheet Table\n${mdHeader}\n${mdSep}\n${mdBody}\n\n` +
+      `## Next Steps\n` +
+      `- [ ] Review numeric totals and outliers\n` +
+      `- [ ] Export cleaned data via **CSV** in the header\n`,
+  };
+}
+
+function buildLocalPreviewReply(rawText = '', mode = 'merged', attachments = []) {
+  const csvAttachment = attachments.find((a) => /\.csv$/i.test(a.name));
+  if (csvAttachment) {
+    const csvDoc = buildCsvAnalysisDoc(csvAttachment);
+    if (csvDoc) {
+      return (
+        `I’ve parsed **${csvDoc.title}** into an interactive table and summary in the **Cowork Canvas**. You can also download it directly as **.csv**.\n\n` +
+        `<cowork-doc title="${csvDoc.title.replaceAll('"', '')}" kind="table">\n` +
+        `${csvDoc.content}` +
+        `</cowork-doc>\n\n` +
+        `<cowork-suggest>["Summarize top rows in an email", "Add a risk & owner column", "Highlight key takeaways"]</cowork-suggest>`
+      );
+    }
+  }
+
   const topic = rawText.trim().slice(0, 80) || 'your office workflow';
   const lower = rawText.toLowerCase();
   const isOfficeDeliverable =
@@ -1420,8 +1602,8 @@ function buildLocalPreviewReply(rawText = '', mode = 'merged') {
   );
 }
 
-async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, signal) {
-  const fullText = buildLocalPreviewReply(rawText, mode);
+async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, signal, attachments = []) {
+  const fullText = buildLocalPreviewReply(rawText, mode, attachments);
   const chunks = fullText.match(/[\s\S]{1,20}/g) || [fullText];
   for (const chunk of chunks) {
     if (signal?.aborted) break;
@@ -1484,7 +1666,8 @@ async function sendMessage(overridePrompt = null) {
   const assistantMsg = { role: 'assistant', content: '', streaming: true };
   thread.messages.push(assistantMsg);
 
-  const attachedNames = pendingAttachments.map((a) => a.name).join(', ');
+  const attachedSnapshot = [...pendingAttachments];
+  const attachedNames = attachedSnapshot.map((a) => a.name).join(', ');
 
   if (overridePrompt === null) {
     promptInput.value = '';
@@ -1510,7 +1693,7 @@ async function sendMessage(overridePrompt = null) {
 
   try {
     if (isStaticHost() && !canUseLive) {
-      await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal);
+      await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
     } else {
       const res = await fetch('./api/chat', {
         method: 'POST',
@@ -1527,7 +1710,7 @@ async function sendMessage(overridePrompt = null) {
 
       if (!res.ok) {
         if ((res.status === 404 || res.status === 405) && useDemo) {
-          await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal);
+          await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
         } else {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.message || `Server returned ${res.status}`);
@@ -1565,7 +1748,7 @@ async function sendMessage(overridePrompt = null) {
   } catch (err) {
     if (err.name !== 'AbortError') {
       if (useDemo) {
-        await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController?.signal);
+        await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController?.signal, attachedSnapshot);
       } else {
         assistantMsg.content += `\n\n> **Error:** ${err.message}`;
         showToast(err.message);
@@ -1913,11 +2096,23 @@ canvasTitleInput.addEventListener('input', () => {
 
 canvasEditor.addEventListener('input', () => {
   activeCanvasDoc.content = canvasEditor.value;
+  syncCanvasControls();
 });
 
 canvasCopyBtn.addEventListener('click', async () => {
   await navigator.clipboard.writeText(canvasEditor.value || activeCanvasDoc.content);
   showToast('Deliverable copied');
+});
+
+canvasCsvBtn.addEventListener('click', () => {
+  const csv = markdownTableToCsv(canvasEditor.value || activeCanvasDoc.content);
+  if (!csv) {
+    showToast('No table found to export as CSV.');
+    return;
+  }
+  const filename = `${(canvasTitleInput.value || 'table-export').replace(/[^\w-]+/g, '_')}.csv`;
+  downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+  showToast('Downloaded CSV');
 });
 
 canvasDownloadBtn.addEventListener('click', () => {
@@ -1954,8 +2149,8 @@ for (const chip of document.querySelectorAll('.refine-chip')) {
   });
 }
 
-function downloadTextFile(filename, content) {
-  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+function downloadTextFile(filename, content, mimeType = 'text/markdown;charset=utf-8') {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1963,6 +2158,129 @@ function downloadTextFile(filename, content) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/* Quick Command & Search Palette (Cmd+K / Ctrl+K) */
+let commandFocusIdx = 0;
+let currentCommandItems = [];
+
+function buildCommandItems(query = '') {
+  const q = query.trim().toLowerCase();
+  const items = [];
+
+  for (const task of state.dailyTasks) {
+    items.push({
+      tag: 'Daily',
+      title: `${task.title} — ${task.dataUsed}`,
+      run: () => (task.doc ? openCoworkCanvas(task.doc) : openDailyCanvas()),
+    });
+  }
+  for (const ws of state.workspaces) {
+    items.push({
+      tag: 'Workspace',
+      title: ws.name,
+      run: () => {
+        activeWorkspaceId = ws.id;
+        renderWorkspaces();
+        renderWorkspaceBadge();
+        showToast(`Workspace: ${ws.name}`);
+      },
+    });
+  }
+  for (const thread of state.threads) {
+    items.push({
+      tag: 'Chat',
+      title: thread.title,
+      run: () => openThread(thread.id),
+    });
+  }
+  for (const tpl of OFFICE_TEMPLATES) {
+    items.push({
+      tag: 'Template',
+      title: tpl.title,
+      run: () => {
+        activeSubView = null;
+        activeThreadId = null;
+        updateNavActiveState();
+        renderStage();
+        promptInput.value = tpl.prompt;
+        syncComposerButtons();
+        promptInput.focus();
+      },
+    });
+  }
+
+  return q ? items.filter((item) => `${item.tag} ${item.title}`.toLowerCase().includes(q)) : items.slice(0, 10);
+}
+
+function renderCommandResults() {
+  currentCommandItems = buildCommandItems(commandInput.value);
+  if (commandFocusIdx >= currentCommandItems.length) commandFocusIdx = 0;
+  commandResults.innerHTML = '';
+
+  if (currentCommandItems.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'command-empty';
+    empty.textContent = 'No matching chats, Daily tasks, or templates.';
+    commandResults.appendChild(empty);
+    return;
+  }
+
+  currentCommandItems.forEach((item, idx) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = `command-row${idx === commandFocusIdx ? ' is-focused' : ''}`;
+    row.innerHTML = `<span>${escapeHtml(item.title)}</span><span class="command-row-tag">${escapeHtml(item.tag)}</span>`;
+    row.addEventListener('click', () => {
+      commandDialog.close();
+      item.run();
+    });
+    commandResults.appendChild(row);
+  });
+}
+
+function openCommandPalette() {
+  commandInput.value = '';
+  commandFocusIdx = 0;
+  renderCommandResults();
+  commandDialog.showModal();
+  commandInput.focus();
+}
+
+commandInput.addEventListener('input', () => {
+  commandFocusIdx = 0;
+  renderCommandResults();
+});
+
+commandInput.addEventListener('keydown', (e) => {
+  if (currentCommandItems.length === 0) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    commandFocusIdx = (commandFocusIdx + 1) % currentCommandItems.length;
+    renderCommandResults();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    commandFocusIdx = (commandFocusIdx - 1 + currentCommandItems.length) % currentCommandItems.length;
+    renderCommandResults();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const chosen = currentCommandItems[commandFocusIdx];
+    if (chosen) {
+      commandDialog.close();
+      chosen.run();
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (commandDialog.open) {
+      commandDialog.close();
+    } else {
+      openCommandPalette();
+    }
+  }
+});
 
 const EXTRA_SUGGESTION_SETS = [
   [

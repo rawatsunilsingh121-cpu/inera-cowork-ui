@@ -295,6 +295,7 @@
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
                 </svg>
               </button>
+              <button type="button" class="canvas-tab-btn" id="canvas-csv-btn" hidden aria-label="Download table as CSV">CSV</button>
               <button type="button" class="icon-btn icon-btn-sm" id="canvas-download-btn" aria-label="Download Markdown">
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -575,6 +576,20 @@
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Quick Command & Search Palette (Cmd+K) -->
+  <dialog id="command-dialog" class="command-dialog" closedby="any" aria-label="Quick search and jump">
+    <div class="command-search-row">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-3.5-3.5"/>
+      </svg>
+      <label for="command-input" class="visually-hidden">Search chats, daily tasks, workspaces, and templates</label>
+      <input type="search" id="command-input" class="command-input" placeholder="Search chats, Daily tasks, workspaces, or templates..." autocomplete="off" autofocus>
+      <kbd class="command-kbd">Esc</kbd>
+    </div>
+    <div class="command-results" id="command-results"></div>
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>

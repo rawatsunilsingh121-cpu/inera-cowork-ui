@@ -75,6 +75,32 @@ function buildSystemPrompt({ mode = 'merged', workspaceContext = '', customTone 
 }
 
 function buildDemoReply(lastUserText = '', mode = 'merged') {
+  const csvMatch = lastUserText.match(/--- Attached Context: ([^\n]+\.csv) ---\n([\s\S]*?)(?:\n\n--- Attached Context:|$)/i);
+  if (csvMatch) {
+    const fileName = csvMatch[1].replace(/^Drive:\s*/i, '').trim();
+    const rawLines = csvMatch[2].trim().split(/\r?\n/).filter(Boolean);
+    if (rawLines.length > 0) {
+      const splitLine = (line) => line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const headers = splitLine(rawLines[0]);
+      const dataRows = rawLines.slice(1, 26).map(splitLine);
+      const mdHeader = `| ${headers.join(' | ')} |`;
+      const mdSep = `| ${headers.map(() => '---').join(' | ')} |`;
+      const mdBody = dataRows.map((r) => `| ${headers.map((_h, i) => r[i] ?? '').join(' | ')} |`).join('\n');
+      return (
+        `I’ve parsed **${fileName}** (${dataRows.length} rows × ${headers.length} columns) into an interactive table in the **Cowork Canvas**. You can also download it as **.csv**.\n\n` +
+        `<cowork-doc title="${fileName.replaceAll('"', '')}" kind="table">\n` +
+        `# ${fileName}\n\n` +
+        `Parsed **${dataRows.length} data rows** across **${headers.length} columns**.\n\n` +
+        `## Spreadsheet Table\n${mdHeader}\n${mdSep}\n${mdBody}\n\n` +
+        `## Next Steps\n` +
+        `- [ ] Review figures and outliers\n` +
+        `- [ ] Export cleaned data via **CSV** in the header\n` +
+        `</cowork-doc>\n\n` +
+        `<cowork-suggest>["Summarize top rows in an email", "Add a risk & owner column", "Highlight key takeaways"]</cowork-suggest>`
+      );
+    }
+  }
+
   const topic = lastUserText.trim().slice(0, 80) || 'your office workflow';
   const lower = lastUserText.toLowerCase();
   const isOfficeDeliverable =
