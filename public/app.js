@@ -301,6 +301,39 @@ const dailyPendingNum = document.getElementById('daily-pending-num');
 const dailyPendingSub = document.getElementById('daily-pending-sub');
 const dailyTaskList = document.getElementById('daily-task-list');
 const dailyEmptyState = document.getElementById('daily-empty-state');
+const taskGraphStacked = document.getElementById('task-graph-stacked');
+const taskGraphRows = document.getElementById('task-graph-rows');
+
+const TASK_TYPE_DEFINITIONS = [
+  {
+    key: 'excel',
+    label: 'Excel & Tables',
+    color: '#14594b',
+    prompt: 'Build an Excel tracker table with columns and formulas for ',
+    match: (text) => /\b(excel|csv|table|matrix|sheet|tracker|scorecard|sales|budget)\b/i.test(text),
+  },
+  {
+    key: 'docs',
+    label: 'Docs & Briefs',
+    color: '#237a67',
+    prompt: 'Draft an executive brief and action plan for ',
+    match: (text) => /\b(brief|memo|proposal|plan|doc|sop|report|launch)\b/i.test(text),
+  },
+  {
+    key: 'email',
+    label: 'Emails & Replies',
+    color: '#3f9984',
+    prompt: 'Write a clear client update email about ',
+    match: (text) => /\b(email|reply|stakeholder|update|follow-up|board)\b/i.test(text),
+  },
+  {
+    key: 'notes',
+    label: 'Notes & Chat',
+    color: '#76bba9',
+    prompt: 'Summarize meeting notes and extract action items for ',
+    match: () => true,
+  },
+];
 
 const coworkCanvas = document.getElementById('cowork-canvas');
 const canvasKindBadge = document.getElementById('canvas-kind-badge');
@@ -655,6 +688,7 @@ function renderWorkspaceBadge() {
 }
 
 function renderHistory() {
+  renderTaskTypeGraph();
   historyListEl.innerHTML = '';
   const filtered = state.threads
     .filter((t) => (historyFilter === 'all' ? true : t.mode === historyFilter))
@@ -1067,6 +1101,65 @@ function formatShortDate(date = new Date()) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function renderTaskTypeGraph() {
+  if (!taskGraphStacked || !taskGraphRows) return;
+
+  const counts = Object.fromEntries(TASK_TYPE_DEFINITIONS.map((d) => [d.key, 0]));
+  const items = [
+    ...state.dailyTasks.map((t) => `${t.title} ${t.dataUsed} ${t.doc?.kind || ''}`),
+    ...state.threads.map((t) => `${t.title} ${t.mode || ''}`),
+  ];
+
+  for (const text of items) {
+    const matched = TASK_TYPE_DEFINITIONS.find((d) => d.match(text)) || TASK_TYPE_DEFINITIONS[3];
+    counts[matched.key] += 1;
+  }
+
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0) || 1;
+  const maxCount = Math.max(...Object.values(counts), 1);
+
+  taskGraphStacked.innerHTML = '';
+  taskGraphRows.innerHTML = '';
+
+  for (const def of TASK_TYPE_DEFINITIONS) {
+    const count = counts[def.key];
+    const segPct = Math.max(8, Math.round((count / total) * 100));
+    const seg = document.createElement('span');
+    seg.className = 'task-graph-seg';
+    seg.style.width = `${segPct}%`;
+    seg.style.background = def.color;
+    taskGraphStacked.appendChild(seg);
+
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'task-graph-row';
+    const barPct = count === 0 ? 12 : Math.max(18, Math.round((count / maxCount) * 100));
+    row.innerHTML = `
+      <span class="task-graph-dot" style="background:${def.color}" aria-hidden="true"></span>
+      <span class="task-graph-label">${escapeHtml(def.label)}</span>
+      <span class="task-graph-bar-track" aria-hidden="true">
+        <span class="task-graph-bar-fill" style="width:${barPct}%;background:${def.color}"></span>
+      </span>
+      <span class="task-graph-count">${count}</span>
+    `;
+    row.addEventListener('click', () => {
+      activeSubView = null;
+      activeThreadId = null;
+      updateNavActiveState();
+      renderStage();
+      promptInput.value = def.prompt;
+      syncComposerButtons();
+      promptInput.focus();
+      promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length);
+      if (window.innerWidth <= 960) {
+        closeDailyCanvas();
+      }
+      showToast(`Ready for ${def.label}`);
+    });
+    taskGraphRows.appendChild(row);
+  }
+}
+
 function renderDailyCanvas() {
   const count = state.dailyTasks.length;
   const todayLabel = formatShortDate(new Date()).toUpperCase();
@@ -1083,6 +1176,8 @@ function renderDailyCanvas() {
   dailyCountBadge.hidden = count === 0;
   dailyPillDot.classList.toggle('is-clear', count === 0);
   dailyPillLabel.textContent = count > 0 ? `Daily (${count})` : 'Daily';
+
+  renderTaskTypeGraph();
 
   dailyTaskList.innerHTML = '';
   dailyEmptyState.hidden = count > 0;
