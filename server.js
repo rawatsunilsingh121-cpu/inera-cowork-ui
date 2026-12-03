@@ -156,15 +156,27 @@ app.get('/api/models', async (req, res) => {
   res.json({ source: 'defaults', models: DEFAULT_MODELS });
 });
 
+function pickOptimalModel(messages = []) {
+  const lastText = [...messages].reverse().find((m) => m.role === 'user')?.content?.toLowerCase() || '';
+  const isSpreadsheetOrComplex = /\b(excel|xlsx|csv|spreadsheet|formula|table|matrix|budget|forecast|financial|analysis|report|proposal)\b/.test(
+    lastText
+  );
+  if (isSpreadsheetOrComplex) {
+    return process.env.COWORK_MODEL || process.env.DEFAULT_CLAUDE_MODEL || 'claude-sonnet-5-5';
+  }
+  return process.env.CHAT_MODEL || process.env.DEFAULT_CLAUDE_MODEL || 'claude-sonnet-5-5';
+}
+
 app.post('/api/chat', async (req, res) => {
   const {
     messages = [],
-    model = process.env.DEFAULT_CLAUDE_MODEL || DEFAULT_MODELS[0].id,
     mode = 'merged',
     workspaceContext = '',
     customTone = '',
     demo = false,
   } = req.body || {};
+
+  const model = pickOptimalModel(messages);
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'Messages array is required.' });

@@ -1,10 +1,10 @@
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 
 const CURATED_HERO_SUGGESTIONS = [
-  'Draft an executive memo from messy notes',
-  'Build a Q4 project tracker table with owners',
-  'Write a calm, clear client status update email',
-  'Turn meeting transcript into decisions & tasks',
+  'Draft executive memo',
+  'Build Excel tracker table',
+  'Write client update email',
+  'Extract meeting action items',
 ];
 
 const OFFICE_TEMPLATES = [
@@ -257,7 +257,6 @@ const refreshSuggestionsBtn = document.getElementById('refresh-suggestions-btn')
 
 const composerForm = document.getElementById('composer-form');
 const promptInput = document.getElementById('prompt-input');
-const modelSelect = document.getElementById('model-select');
 const voiceBtn = document.getElementById('voice-btn');
 const sendBtn = document.getElementById('send-btn');
 const stopBtn = document.getElementById('stop-btn');
@@ -283,7 +282,6 @@ const settingsDialog = document.getElementById('settings-dialog');
 const settingsForm = document.getElementById('settings-form');
 const apiKeyInput = document.getElementById('api-key-input');
 const userNameInput = document.getElementById('user-name-input');
-const customModelInput = document.getElementById('custom-model-input');
 const customToneInput = document.getElementById('custom-tone-input');
 const demoModeCheckbox = document.getElementById('demo-mode-checkbox');
 const clearKeyBtn = document.getElementById('clear-key-btn');
@@ -555,46 +553,11 @@ async function syncServerStatus() {
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = await res.json();
       serverHasKey = Boolean(data.hasServerKey);
-      await refreshModelOptions();
     }
   } catch {
     // Static / offline mode
   }
   updateStatusUI();
-}
-
-async function refreshModelOptions() {
-  if (isStaticHost()) return;
-  const headers = {};
-  if (state.settings.apiKey) headers['x-anthropic-key'] = state.settings.apiKey;
-  try {
-    const res = await fetch('./api/models', { headers });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (Array.isArray(data.models) && data.models.length > 0) {
-      modelSelect.innerHTML = '';
-      for (const m of data.models) {
-        const opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.label;
-        modelSelect.appendChild(opt);
-      }
-      if (state.settings.customModel) {
-        const exists = [...modelSelect.options].some((o) => o.value === state.settings.customModel);
-        if (!exists) {
-          const customOpt = document.createElement('option');
-          customOpt.value = state.settings.customModel;
-          customOpt.textContent = state.settings.customModel;
-          modelSelect.appendChild(customOpt);
-        }
-      }
-      modelSelect.value = [...modelSelect.options].some((o) => o.value === state.selectedModel)
-        ? state.selectedModel
-        : modelSelect.options[0].value;
-    }
-  } catch {
-    // Keep existing options
-  }
 }
 
 function hasEffectiveKey() {
@@ -1319,7 +1282,6 @@ async function sendMessage(overridePrompt = null) {
         signal: currentAbortController.signal,
         body: JSON.stringify({
           messages: payloadMessages,
-          model: modelSelect.value || state.selectedModel,
           mode: state.mode,
           workspaceContext: activeWs?.context || '',
           customTone: state.settings.customTone || '',
@@ -1448,11 +1410,6 @@ clearWorkspaceBtn.addEventListener('click', () => {
   activeWorkspaceId = null;
   renderWorkspaces();
   renderWorkspaceBadge();
-});
-
-modelSelect.addEventListener('change', () => {
-  state.selectedModel = modelSelect.value;
-  saveState();
 });
 
 /* Composer Events */
@@ -1654,16 +1611,16 @@ function downloadTextFile(filename, content) {
 
 const EXTRA_SUGGESTION_SETS = [
   [
-    'Draft an executive memo from messy notes',
-    'Build a Q4 project tracker table with owners',
-    'Write a calm, clear client status update email',
-    'Turn meeting transcript into decisions & tasks',
+    'Draft executive memo',
+    'Build Excel tracker table',
+    'Write client update email',
+    'Extract meeting action items',
   ],
   [
-    'Create a vendor comparison matrix with scoring',
-    'Summarize weekly wins & blockers for leadership',
-    'Draft a clean team onboarding SOP checklist',
-    'Write a polite follow-up email for pending approval',
+    'Vendor comparison table',
+    'Weekly leadership summary',
+    'Team onboarding checklist',
+    'Polite follow-up email',
   ],
 ];
 let suggestionSetIdx = 0;
@@ -1703,7 +1660,6 @@ refreshSuggestionsBtn.addEventListener('click', async () => {
 function openSettingsDialog() {
   apiKeyInput.value = state.settings.apiKey || '';
   userNameInput.value = state.settings.userName || 'Sunil Rawat';
-  customModelInput.value = state.settings.customModel || '';
   customToneInput.value = state.settings.customTone || '';
   demoModeCheckbox.checked = Boolean(state.settings.demoFallback);
   settingsDialog.showModal();
@@ -1731,14 +1687,9 @@ settingsDialog.addEventListener('close', async () => {
   if (settingsDialog.returnValue === 'save') {
     state.settings.apiKey = apiKeyInput.value.trim();
     state.settings.userName = userNameInput.value.trim() || 'Sunil Rawat';
-    state.settings.customModel = customModelInput.value.trim();
     state.settings.customTone = customToneInput.value.trim();
     state.settings.demoFallback = demoModeCheckbox.checked;
-    if (state.settings.customModel) {
-      state.selectedModel = state.settings.customModel;
-    }
     saveState();
-    await refreshModelOptions();
     updateStatusUI();
     showToast('Settings saved');
   }
