@@ -1,3 +1,12 @@
+const AUTH_KEY = 'inera_auth_session';
+try {
+  if (!localStorage.getItem(AUTH_KEY)) {
+    window.location.replace('./login.html');
+  }
+} catch {
+  // Ignore storage access errors
+}
+
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 
 const CURATED_HERO_SUGGESTIONS = [
@@ -2084,7 +2093,12 @@ document.getElementById('more-clear-history').addEventListener('click', () => {
 
 document.getElementById('more-open-login').addEventListener('click', () => {
   document.getElementById('sidebar-more-popover').hidePopover?.();
-  localStorage.removeItem('inera_auth_session');
+  localStorage.removeItem(AUTH_KEY);
+  window.location.href = './login.html';
+});
+
+document.getElementById('signout-btn').addEventListener('click', () => {
+  localStorage.removeItem(AUTH_KEY);
   window.location.href = './login.html';
 });
 
