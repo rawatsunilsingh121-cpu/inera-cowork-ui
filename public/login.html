@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in — INERA Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./login.css">
+</head>
+<body>
+  <a href="#login-main" class="skip-link visually-hidden">Skip to sign in</a>
+
+  <div class="login-shell">
+    <!-- Left Botanical Hero Panel (inspired by inera.ag) -->
+    <section class="hero-panel" aria-label="Inera showcase">
+      <img
+        src="./assets/inera-hero.jpg"
+        alt="Inside a sunlit agricultural greenhouse with rows of vibrant green crops"
+        class="hero-bg-img"
+        fetchpriority="high"
+        width="1200"
+        height="1600"
+      >
+      <div class="hero-scrim" aria-hidden="true"></div>
+
+      <header class="hero-top">
+        <a href="./index.html" class="hero-brand" aria-label="INERA Workspace home">
+          <span class="inera-logo is-light" aria-hidden="true">
+            <span class="inera-wordmark-row">
+              <span class="inera-wordmark">INERA</span><sup class="inera-tm">TM</sup>
+            </span>
+            <span class="inera-subline">by absolute</span>
+          </span>
+        </a>
+
+        <nav class="hero-nav" aria-label="Inera links">
+          <a href="https://inera.ag/about" target="_blank" rel="noopener noreferrer">About</a>
+          <a href="https://inera.ag/products/xovio" target="_blank" rel="noopener noreferrer">Products</a>
+          <a href="https://inera.ag/contact" target="_blank" rel="noopener noreferrer">Contact</a>
+        </nav>
+      </header>
+
+      <div class="hero-copy">
+        <p class="hero-eyebrow">INERA WORKSPACE</p>
+        <p class="hero-headline">Experience the magic of Inera</p>
+        <p class="hero-sub">
+          Your calm botanical workspace for team chat, Office Cowork documents, Excel tables, and Daily Check-Ins.
+        </p>
+      </div>
+    </section>
+
+    <!-- Right Sign-In Form Panel -->
+    <main class="form-panel" id="login-main" tabindex="-1">
+      <div class="form-glow" aria-hidden="true"></div>
+
+      <div class="form-card">
+        <div class="mobile-brand">
+          <span class="inera-logo" aria-hidden="true">
+            <span class="inera-wordmark-row">
+              <span class="inera-wordmark">INERA</span><sup class="inera-tm">TM</sup>
+            </span>
+            <span class="inera-subline">by absolute</span>
+          </span>
+        </div>
+
+        <h1 id="login-heading">Sign in to INERA</h1>
+        <p class="form-subtitle">Enter your work email and password to open your workspace.</p>
+
+        <div id="login-error" class="login-error" role="alert" hidden></div>
+
+        <form id="login-form" method="POST" action="./index.html" aria-labelledby="login-heading" novalidate>
+          <div class="field-group">
+            <label for="email">Work email <span class="req-mark" aria-hidden="true">*</span></label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              inputmode="email"
+              autocomplete="email"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              placeholder="name@inera.ag"
+              aria-describedby="email-err"
+              required
+            >
+            <span id="email-err" class="field-err" aria-live="polite"></span>
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label for="password">Password <span class="req-mark" aria-hidden="true">*</span></label>
+              <button type="button" class="text-link-btn" id="forgot-btn">Forgot password?</button>
+            </div>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                minlength="6"
+                enterkeyhint="done"
+                placeholder="At least 6 characters"
+                aria-describedby="password-err pwd-toggle-note"
+                required
+              >
+              <button
+                type="button"
+                id="toggle-pwd-btn"
+                class="pwd-toggle-btn"
+                aria-pressed="false"
+                aria-label="Show password"
+                aria-describedby="pwd-toggle-note"
+              >
+                <svg class="icon-eye" aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="icon-eye-off" aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                  <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                  <line x1="2" y1="2" x2="22" y2="22"/>
+                </svg>
+              </button>
+              <span id="pwd-toggle-note" class="visually-hidden">Toggles whether password characters are visible on screen.</span>
+            </div>
+            <span id="password-err" class="field-err" aria-live="polite"></span>
+          </div>
+
+          <div class="remember-row">
+            <input type="checkbox" id="remember" name="remember" checked>
+            <label for="remember">Keep me signed in on this browser</label>
+          </div>
+
+          <button type="submit" id="submit-btn" class="btn-primary">Sign in to Workspace</button>
+        </form>
+
+        <div class="divider" aria-hidden="true"><span>or</span></div>
+
+        <button type="button" id="guest-btn" class="btn-secondary">
+          Continue as Demo Guest
+        </button>
+
+        <footer class="form-footer">
+          <a href="./index.html">Open Workspace directly</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://inera.ag" target="_blank" rel="noopener noreferrer">inera.ag</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <!-- Native Modal Dialog: Forgot Password -->
+  <dialog id="reset-dialog" closedby="any" aria-labelledby="reset-dialog-title">
+    <div class="dialog-header">
+      <h1 id="reset-dialog-title">Reset your password</h1>
+      <button type="button" class="dialog-close-btn" id="close-reset-x" aria-label="Close dialog">×</button>
+    </div>
+    <form method="dialog" id="reset-form" class="dialog-body">
+      <p class="dialog-desc">Enter your work email and we’ll prepare a password reset link once your backend auth is connected.</p>
+      <div class="field-group">
+        <label for="reset-email">Work email</label>
+        <input type="email" id="reset-email" name="reset_email" autocomplete="email" placeholder="name@inera.ag" required autofocus>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn-secondary-sm">Cancel</button>
+        <button type="submit" value="send" class="btn-primary-sm">Send Reset Link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="./login.js"></script>
+</body>
+</html>

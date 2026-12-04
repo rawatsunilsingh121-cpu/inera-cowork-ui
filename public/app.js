@@ -2041,6 +2041,11 @@ for (const opt of document.querySelectorAll('.filter-option')) {
   });
 }
 
+document.getElementById('more-quick-search').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  openCommandPalette();
+});
+
 document.getElementById('more-open-canvas').addEventListener('click', () => {
   document.getElementById('sidebar-more-popover').hidePopover?.();
   openCoworkCanvas(activeCanvasDoc);
@@ -2075,6 +2080,12 @@ document.getElementById('more-clear-history').addEventListener('click', () => {
   renderHistory();
   renderStage();
   showToast('Conversation history cleared');
+});
+
+document.getElementById('more-open-login').addEventListener('click', () => {
+  document.getElementById('sidebar-more-popover').hidePopover?.();
+  localStorage.removeItem('inera_auth_session');
+  window.location.href = './login.html';
 });
 
 /* Cowork Canvas Controls */
