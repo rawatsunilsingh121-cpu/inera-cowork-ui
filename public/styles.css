@@ -1115,6 +1115,45 @@ button {
   color: var(--text-primary);
 }
 
+.stage-brand-footer {
+  padding: 6px 16px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.conversation-column.is-hero .stage-brand-footer {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  right: 0;
+}
+
+.stage-abs-logo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #10241d;
+}
+
+.stage-abs-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.stage-abs-tagline {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #1c2d3d;
+}
+
 /* Right-side Office Cowork Canvas */
 .cowork-canvas {
   width: min(46%, 560px);
