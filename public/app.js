@@ -281,6 +281,7 @@ const panelView = document.getElementById('panel-view');
 const chatScroll = document.getElementById('chat-scroll');
 const heroEmpty = document.getElementById('hero-empty');
 const heroTitle = document.getElementById('hero-title');
+const heroMotivation = document.getElementById('hero-motivation');
 const messagesList = document.getElementById('messages-list');
 const heroSuggestionsEl = document.getElementById('hero-suggestions');
 const heroSuggestionsList = document.getElementById('hero-suggestions-list');
@@ -744,6 +745,7 @@ function updateStatusUI() {
   const name = state.settings.userName?.trim() || 'User';
   profileNameEl.textContent = name;
   profileAvatarEl.textContent = name[0].toUpperCase();
+  updateModeUI();
 }
 
 /* Sidebar & Workspace Rendering */
@@ -851,9 +853,56 @@ function getActiveThread() {
   return state.threads.find((t) => t.id === activeThreadId) || null;
 }
 
+const MOTIVATIONAL_LINES = [
+  'Small steady steps today build remarkable results tomorrow.',
+  'Clarity turns big goals into calm, doable work.',
+  'Start with the one task that moves everything else forward.',
+  'Progress beats perfection — let’s make today count.',
+  'Every great harvest begins with consistent daily care.',
+  'Focus on what matters most; the rest can wait.',
+  'One clear decision saves ten meetings.',
+  'Build momentum early, and the rest of the day flows.',
+  'Simple systems make hard work feel effortless.',
+  'Do the meaningful thing first — you’ve got this.',
+  'Turn today’s ideas into something you can ship.',
+  'Steady focus compounds faster than frantic speed.',
+];
+
+let currentMotivationLine = '';
+
+function pickMotivationalLine() {
+  let prevIdx = -1;
+  try {
+    prevIdx = Number(sessionStorage.getItem('inera_last_quote_idx') ?? -1);
+  } catch {
+    prevIdx = -1;
+  }
+  let idx = Math.floor(Math.random() * MOTIVATIONAL_LINES.length);
+  if (MOTIVATIONAL_LINES.length > 1 && idx === prevIdx) {
+    idx = (idx + 1 + Math.floor(Math.random() * (MOTIVATIONAL_LINES.length - 1))) % MOTIVATIONAL_LINES.length;
+  }
+  try {
+    sessionStorage.setItem('inera_last_quote_idx', String(idx));
+  } catch {
+    // Ignore storage errors
+  }
+  currentMotivationLine = MOTIVATIONAL_LINES[idx];
+}
+
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function updateModeUI() {
   promptInput.placeholder = 'Ask Inera anything...';
-  heroTitle.textContent = 'Where should we start?';
+  const fullName = state.settings.userName?.trim() || 'Sunil';
+  const firstName = fullName.split(/\s+/)[0];
+  heroTitle.textContent = `${getTimeGreeting()}, ${firstName}`;
+  if (!currentMotivationLine) pickMotivationalLine();
+  if (heroMotivation) heroMotivation.textContent = currentMotivationLine;
 }
 
 function renderHeroSuggestions() {
@@ -1480,6 +1529,7 @@ function openThread(id) {
 function startNewChat() {
   activeThreadId = null;
   activeSubView = null;
+  pickMotivationalLine();
   updateNavActiveState();
   renderHistory();
   renderStage();
