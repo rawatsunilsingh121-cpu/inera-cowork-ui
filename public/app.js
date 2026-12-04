@@ -854,6 +854,7 @@ function getActiveThread() {
 }
 
 const MOTIVATIONAL_LINES = [
+  'Reimagine What’s Possible.',
   'Small steady steps today build remarkable results tomorrow.',
   'Clarity turns big goals into calm, doable work.',
   'Start with the one task that moves everything else forward.',

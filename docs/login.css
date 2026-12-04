@@ -179,10 +179,63 @@ body {
 }
 
 .inera-subline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3.5px;
   margin-top: 3px;
   font-size: 0.74rem;
   font-weight: 500;
-  opacity: 0.9;
+  opacity: 0.92;
+}
+
+.abs-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-weight: 400;
+}
+
+.abs-o-mark {
+  display: inline-block;
+  vertical-align: -1.5px;
+  margin: 0 0.5px;
+}
+
+.abs-brand-footer {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: center;
+}
+
+.abs-logo-lg {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #10241d;
+}
+
+.abs-wordmark-lg {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 1.38rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.abs-o-mark-lg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 0.5px;
+}
+
+.abs-tagline {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #1c2838;
 }
 
 .hero-copy {
@@ -454,7 +507,7 @@ body {
 }
 
 .form-footer {
-  margin-top: 24px;
+  margin-top: 12px;
   display: flex;
   align-items: center;
   justify-content: center;

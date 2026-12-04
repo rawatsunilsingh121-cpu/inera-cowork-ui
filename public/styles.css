@@ -168,11 +168,27 @@ button {
 }
 
 .inera-subline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3.5px;
   margin-top: 3px;
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: #355c50;
+  color: #2f584c;
+}
+
+.abs-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.abs-o-mark {
+  display: inline-block;
+  vertical-align: -1.5px;
+  margin: 0 0.5px;
 }
 
 .sidebar-top-actions {
