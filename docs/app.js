@@ -231,6 +231,7 @@ let searchQuery = '';
 let pendingAttachments = [];
 let activeCanvasDoc = { title: 'Office Deliverable', kind: 'document', content: '' };
 let canvasEditMode = false;
+let hasBackend = false;
 let isGenerating = false;
 let currentAbortController = null;
 let heroSuggestions = [...CURATED_HERO_SUGGESTIONS];
@@ -708,6 +709,54 @@ function parseAssistantOutput(rawContent) {
 }
 
 /* Static Profile Initialization */
+function isStaticHost() {
+  const host = window.location.hostname || '';
+  return window.location.protocol === 'file:' || host.endsWith('.github.io');
+}
+
+function getAuthSessionInfo() {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function updateSidebarBudgetMeter(user) {
+  if (!user || !Number.isFinite(user.limitInr)) return;
+  const limit = Math.max(1, Math.round(user.limitInr));
+  const used = Math.max(0, Number(user.usedInr || 0));
+  const left = Math.max(0, Math.round(limit - used));
+  const pctLeft = Math.max(0, Math.min(100, Math.round((left / limit) * 100)));
+
+  const box = document.querySelector('.sidebar-budget-box');
+  if (!box) return;
+  const topSpans = box.querySelectorAll('.sidebar-budget-top span');
+  if (topSpans[1]) topSpans[1].textContent = `${pctLeft}% left`;
+  const textEl = box.querySelector('.sidebar-budget-text');
+  if (textEl) textEl.textContent = `₹${left.toLocaleString('en-IN')} left of ₹${limit.toLocaleString('en-IN')}`;
+  const fillEl = box.querySelector('.sidebar-budget-fill');
+  if (fillEl) fillEl.style.width = `${pctLeft}%`;
+}
+
+async function detectBackend() {
+  if (isStaticHost()) return;
+  try {
+    const session = getAuthSessionInfo();
+    const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
+    const res = await fetch(`./api/health${qs}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.ok && data.server === 'claude-cowork-web') {
+      hasBackend = true;
+      if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
+    }
+  } catch {
+    hasBackend = false;
+  }
+}
+
 function updateStatusUI() {
   const name = state.settings.userName?.trim() || 'User';
   profileNameEl.textContent = name;
@@ -1658,6 +1707,78 @@ async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, sign
   }
 }
 
+async function streamBackendReply(thread, assistantMsg, signal) {
+  const session = getAuthSessionInfo();
+  const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
+  const payloadMessages = thread.messages
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.streaming && m.content)
+    .map((m) => ({ role: m.role, content: m.content }));
+
+  const requestBody = {
+    messages: payloadMessages,
+    mode: state.mode,
+    workspaceContext: ws?.context || '',
+    customTone: state.settings.customTone || '',
+    userEmail: session.email || '',
+    userName: state.settings.userName || session.name || '',
+  };
+
+  let res = await fetch('./api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(requestBody),
+    signal,
+  });
+
+  if (res.status === 401) {
+    res = await fetch('./api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...requestBody, demo: true }),
+      signal,
+    });
+  }
+
+  if (!res.ok || !res.body) {
+    throw new Error(`Server returned HTTP ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      const jsonStr = line.slice(6).trim();
+      if (!jsonStr) continue;
+      let event;
+      try {
+        event = JSON.parse(jsonStr);
+      } catch {
+        continue;
+      }
+      if (event.type === 'delta' && event.text) {
+        assistantMsg.content += event.text;
+        renderMessages(thread);
+        const parsed = parseAssistantOutput(assistantMsg.content);
+        if (parsed.docs[0]) {
+          openCoworkCanvas(parsed.docs[0]);
+        }
+      } else if (event.type === 'done' && event.user) {
+        updateSidebarBudgetMeter(event.user);
+      } else if (event.type === 'error') {
+        throw new Error(event.message || 'Claude request failed.');
+      }
+    }
+  }
+}
+
 async function sendMessage(overridePrompt = null) {
   if (isGenerating) return;
   const rawText = (overridePrompt !== null ? overridePrompt : promptInput.value).trim();
@@ -1715,7 +1836,11 @@ async function sendMessage(overridePrompt = null) {
   currentAbortController = new AbortController();
 
   try {
-    await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
+    if (hasBackend) {
+      await streamBackendReply(thread, assistantMsg, currentAbortController.signal);
+    } else {
+      await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
+    }
   } catch (err) {
     if (err.name !== 'AbortError') {
       assistantMsg.content += `\n\n> **Note:** ${err.message}`;
@@ -2377,6 +2502,7 @@ renderStage();
 renderDailyCanvas();
 syncComposerButtons();
 updateStatusUI();
+detectBackend();
 if (state.dailyTasks.length > 0 && window.innerWidth > 960) {
   openDailyCanvas();
 }

@@ -7,6 +7,7 @@ export const ADMIN_DEMO_DATA = {
   ],
   users: [
     {
+      id: 1,
       name: 'Accounts user',
       department: 'Accounts',
       usedInr: 720,
@@ -14,8 +15,10 @@ export const ADMIN_DEMO_DATA = {
       tasks: 88,
       thumbsUpPct: 91,
       lastActive: '12 mins ago',
+      model: 'Sonnet',
     },
     {
+      id: 2,
       name: 'Sales user',
       department: 'Sales',
       usedInr: 520,
@@ -23,8 +26,10 @@ export const ADMIN_DEMO_DATA = {
       tasks: 58,
       thumbsUpPct: 86,
       lastActive: '1 hour ago',
+      model: 'Sonnet',
     },
   ],
+  modelOptions: ['Sonnet', 'Haiku', 'Opus'],
   tasksByType: [
     { type: 'Excel', count: 52, color: '#0e4a3b' },
     { type: 'Email', count: 38, color: '#14594b' },
