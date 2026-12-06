@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./pages.css">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to workspace</a>
@@ -115,6 +116,28 @@
                 <span>More</span>
               </button>
             </li>
+            <li>
+              <a href="./admin.html" class="nav-item">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+                  <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+                  <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+                  <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+                </svg>
+                <span>Admin</span>
+              </a>
+            </li>
+            <li>
+              <a href="./business.html" class="nav-item">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Business case</span>
+              </a>
+            </li>
           </ul>
         </nav>
 
@@ -145,6 +168,17 @@
           </div>
           <ul class="history-list" id="history-list"></ul>
         </section>
+
+        <div class="sidebar-budget-box" aria-label="Monthly budget meter">
+          <div class="sidebar-budget-top">
+            <span>Monthly API cap</span>
+            <span>64% left</span>
+          </div>
+          <div class="sidebar-budget-text">₹640 left of ₹1,000</div>
+          <div class="sidebar-budget-track" aria-hidden="true">
+            <span class="sidebar-budget-fill"></span>
+          </div>
+        </div>
       </div>
 
       <div class="sidebar-footer">
@@ -482,26 +516,19 @@
   <div id="sidebar-more-popover" popover="auto" class="floating-menu">
     <button type="button" class="menu-item" id="more-quick-search">Quick Search (⌘K)</button>
     <button type="button" class="menu-item" id="more-open-canvas">Open Cowork Canvas</button>
-    <button type="button" class="menu-item" id="more-toggle-demo">Preview Demo Mode</button>
     <button type="button" class="menu-item" id="more-export-chat">Export current chat (.md)</button>
     <button type="button" class="menu-item" id="more-clear-history">Clear local history</button>
     <hr class="menu-divider">
     <button type="button" class="menu-item" id="more-open-login">Sign out / Login page</button>
   </div>
 
-  <!-- Native Modal Dialog: Claude API & Workspace Settings -->
+  <!-- Native Modal Dialog: Workspace Settings -->
   <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
     <div class="dialog-header">
-      <h1 id="settings-title">INERA Workspace &amp; Brain Settings</h1>
+      <h1 id="settings-title">INERA Workspace Settings</h1>
       <button type="button" class="icon-btn icon-btn-sm" id="close-settings-x" aria-label="Close settings">×</button>
     </div>
     <form method="dialog" id="settings-form" class="dialog-body">
-      <div class="field-group">
-        <label for="api-key-input">Anthropic Claude API Key (Optional — connect later)</label>
-        <p class="field-hint" id="api-key-hint">Leave blank while designing the Web UI. When you are ready to connect the live Claude brain, paste your key here or in <code>.env</code>.</p>
-        <input type="password" id="api-key-input" placeholder="sk-ant-api03-... (optional)" autocomplete="off" aria-describedby="api-key-hint">
-      </div>
-
       <div class="field-group">
         <label for="user-name-input">Display Name</label>
         <input type="text" id="user-name-input" placeholder="Your name" autocomplete="name">
@@ -512,13 +539,7 @@
         <textarea id="custom-tone-input" rows="3" placeholder="e.g. Keep memos crisp, use bullet points with owners, format dates as YYYY-MM-DD."></textarea>
       </div>
 
-      <label class="checkbox-row">
-        <input type="checkbox" id="demo-mode-checkbox">
-        <span>Enable Demo Preview when no API key is set</span>
-      </label>
-
       <div class="dialog-actions">
-        <button type="button" class="btn-secondary" id="clear-key-btn">Clear Key</button>
         <div class="dialog-actions-right">
           <button type="submit" value="cancel" class="btn-secondary">Cancel</button>
           <button type="submit" value="save" class="btn-primary">Save</button>

@@ -200,10 +200,8 @@ function loadState() {
         library: Array.isArray(parsed.library) ? parsed.library : [],
         dailyTasks: Array.isArray(parsed.dailyTasks) ? parsed.dailyTasks : [...STARTER_DAILY_TASKS],
         settings: {
-          apiKey: parsed.settings?.apiKey || '',
           userName: parsed.settings?.userName || 'Sunil Rawat',
           customTone: parsed.settings?.customTone || '',
-          demoFallback: parsed.settings?.demoFallback ?? true,
         },
         mode: parsed.mode || 'merged',
       };
@@ -217,10 +215,8 @@ function loadState() {
     library: [],
     dailyTasks: [...STARTER_DAILY_TASKS],
     settings: {
-      apiKey: '',
       userName: 'Sunil Rawat',
       customTone: '',
-      demoFallback: true,
     },
     mode: 'merged',
   };
@@ -235,7 +231,6 @@ let searchQuery = '';
 let pendingAttachments = [];
 let activeCanvasDoc = { title: 'Office Deliverable', kind: 'document', content: '' };
 let canvasEditMode = false;
-let serverHasKey = false;
 let isGenerating = false;
 let currentAbortController = null;
 let heroSuggestions = [...CURATED_HERO_SUGGESTIONS];
@@ -360,11 +355,8 @@ const canvasCloseBtn = document.getElementById('canvas-close-btn');
 
 const settingsDialog = document.getElementById('settings-dialog');
 const settingsForm = document.getElementById('settings-form');
-const apiKeyInput = document.getElementById('api-key-input');
 const userNameInput = document.getElementById('user-name-input');
 const customToneInput = document.getElementById('custom-tone-input');
-const demoModeCheckbox = document.getElementById('demo-mode-checkbox');
-const clearKeyBtn = document.getElementById('clear-key-btn');
 
 const workspaceDialog = document.getElementById('workspace-dialog');
 const workspaceForm = document.getElementById('workspace-form');
@@ -715,32 +707,7 @@ function parseAssistantOutput(rawContent) {
   return { text: text.trim(), docs, suggestions };
 }
 
-/* API & Health Initialization */
-function isStaticHost() {
-  return location.hostname.endsWith('github.io') || location.protocol === 'file:';
-}
-
-async function syncServerStatus() {
-  if (isStaticHost()) {
-    updateStatusUI();
-    return;
-  }
-  try {
-    const res = await fetch('./api/health');
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-      const data = await res.json();
-      serverHasKey = Boolean(data.hasServerKey);
-    }
-  } catch {
-    // Static / offline mode
-  }
-  updateStatusUI();
-}
-
-function hasEffectiveKey() {
-  return Boolean(state.settings.apiKey?.trim() || serverHasKey);
-}
-
+/* Static Profile Initialization */
 function updateStatusUI() {
   const name = state.settings.userName?.trim() || 'User';
   profileNameEl.textContent = name;
@@ -1035,6 +1002,20 @@ function renderMessages(thread) {
           });
           actions.appendChild(toCanvasBtn);
           body.appendChild(actions);
+
+          const feedbackRow = document.createElement('div');
+          feedbackRow.className = 'answer-feedback-row';
+          feedbackRow.setAttribute('aria-label', 'Answer feedback and time saved');
+          feedbackRow.innerHTML = `
+            <button type="button" class="fb-btn" aria-label="Thumbs up">👍</button>
+            <button type="button" class="fb-btn" aria-label="Thumbs down">👎</button>
+            <span class="time-saved-label">Time saved:</span>
+            <button type="button" class="time-chip">5 min</button>
+            <button type="button" class="time-chip">15 min</button>
+            <button type="button" class="time-chip">30 min</button>
+            <button type="button" class="time-chip">1 hr+</button>
+          `;
+          body.appendChild(feedbackRow);
 
           if (idx === thread.messages.length - 1 && parsed.suggestions.length > 0) {
             const sugWrap = document.createElement('div');
@@ -1682,15 +1663,6 @@ async function sendMessage(overridePrompt = null) {
   const rawText = (overridePrompt !== null ? overridePrompt : promptInput.value).trim();
   if (!rawText && pendingAttachments.length === 0) return;
 
-  const canUseLive = hasEffectiveKey();
-  const useDemo = !canUseLive && state.settings.demoFallback;
-
-  if (!canUseLive && !useDemo) {
-    showToast('Please connect your Claude API key in Settings.');
-    openSettingsDialog();
-    return;
-  }
-
   let fullUserContent = rawText;
   if (pendingAttachments.length > 0) {
     const attText = pendingAttachments
@@ -1740,79 +1712,13 @@ async function sendMessage(overridePrompt = null) {
   renderHistory();
   renderStage();
 
-  const activeWs = state.workspaces.find((w) => w.id === (thread.workspaceId || activeWorkspaceId));
-  const payloadMessages = thread.messages
-    .slice(0, -1)
-    .map((m) => ({ role: m.role, content: m.content }));
-
   currentAbortController = new AbortController();
-  const headers = { 'Content-Type': 'application/json' };
-  if (state.settings.apiKey?.trim()) {
-    headers['x-anthropic-key'] = state.settings.apiKey.trim();
-  }
 
   try {
-    if (isStaticHost() && !canUseLive) {
-      await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
-    } else {
-      const res = await fetch('./api/chat', {
-        method: 'POST',
-        headers,
-        signal: currentAbortController.signal,
-        body: JSON.stringify({
-          messages: payloadMessages,
-          mode: state.mode,
-          workspaceContext: activeWs?.context || '',
-          customTone: state.settings.customTone || '',
-          demo: useDemo,
-        }),
-      });
-
-      if (!res.ok) {
-        if ((res.status === 404 || res.status === 405) && useDemo) {
-          await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
-        } else {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.message || `Server returned ${res.status}`);
-        }
-      } else {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            const dataLine = line.split('\n').find((l) => l.startsWith('data: '));
-            if (!dataLine) continue;
-            const evt = JSON.parse(dataLine.slice(6));
-            if (evt.type === 'delta') {
-              assistantMsg.content += evt.text;
-              renderMessages(thread);
-              const parsed = parseAssistantOutput(assistantMsg.content);
-              if (parsed.docs[0]) {
-                openCoworkCanvas(parsed.docs[0]);
-              }
-            } else if (evt.type === 'error') {
-              throw new Error(evt.message);
-            }
-          }
-        }
-      }
-    }
+    await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
   } catch (err) {
     if (err.name !== 'AbortError') {
-      if (useDemo) {
-        await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController?.signal, attachedSnapshot);
-      } else {
-        assistantMsg.content += `\n\n> **Error:** ${err.message}`;
-        showToast(err.message);
-      }
+      assistantMsg.content += `\n\n> **Note:** ${err.message}`;
     }
   } finally {
     assistantMsg.streaming = false;
@@ -2111,14 +2017,6 @@ document.getElementById('more-open-canvas').addEventListener('click', () => {
   openCoworkCanvas(activeCanvasDoc);
 });
 
-document.getElementById('more-toggle-demo').addEventListener('click', () => {
-  document.getElementById('sidebar-more-popover').hidePopover?.();
-  state.settings.demoFallback = !state.settings.demoFallback;
-  saveState();
-  updateStatusUI();
-  showToast(state.settings.demoFallback ? 'Demo Preview enabled' : 'Demo Preview disabled');
-});
-
 document.getElementById('more-export-chat').addEventListener('click', () => {
   document.getElementById('sidebar-more-popover').hidePopover?.();
   const thread = getActiveThread();
@@ -2375,30 +2273,7 @@ const EXTRA_SUGGESTION_SETS = [
 let suggestionSetIdx = 0;
 
 /* Refresh Smart Suggestions */
-refreshSuggestionsBtn.addEventListener('click', async () => {
-  if (!isStaticHost()) {
-    const headers = { 'Content-Type': 'application/json' };
-    if (state.settings.apiKey?.trim()) headers['x-anthropic-key'] = state.settings.apiKey.trim();
-    const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
-    try {
-      const res = await fetch('./api/suggest', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ topic: ws?.name || '', mode: state.mode }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
-          heroSuggestions = data.suggestions;
-          renderHeroSuggestions();
-          showToast(data.source === 'claude' ? 'Refreshed via Claude' : 'Suggestions refreshed');
-          return;
-        }
-      }
-    } catch {
-      // Fallback to rotating curated suggestions
-    }
-  }
+refreshSuggestionsBtn.addEventListener('click', () => {
   suggestionSetIdx = (suggestionSetIdx + 1) % EXTRA_SUGGESTION_SETS.length;
   heroSuggestions = [...EXTRA_SUGGESTION_SETS[suggestionSetIdx]];
   renderHeroSuggestions();
@@ -2407,10 +2282,8 @@ refreshSuggestionsBtn.addEventListener('click', async () => {
 
 /* Settings, Workspace, and Notes Dialogs */
 function openSettingsDialog() {
-  apiKeyInput.value = state.settings.apiKey || '';
   userNameInput.value = state.settings.userName || 'Sunil Rawat';
   customToneInput.value = state.settings.customTone || '';
-  demoModeCheckbox.checked = Boolean(state.settings.demoFallback);
   settingsDialog.showModal();
 }
 
@@ -2424,20 +2297,10 @@ document.getElementById('open-settings-btn').addEventListener('click', openSetti
 document.getElementById('profile-settings-btn').addEventListener('click', openSettingsDialog);
 document.getElementById('close-settings-x').addEventListener('click', () => settingsDialog.close());
 
-clearKeyBtn.addEventListener('click', () => {
-  apiKeyInput.value = '';
-  state.settings.apiKey = '';
-  saveState();
-  updateStatusUI();
-  showToast('API key cleared from browser');
-});
-
-settingsDialog.addEventListener('close', async () => {
+settingsDialog.addEventListener('close', () => {
   if (settingsDialog.returnValue === 'save') {
-    state.settings.apiKey = apiKeyInput.value.trim();
     state.settings.userName = userNameInput.value.trim() || 'Sunil Rawat';
     state.settings.customTone = customToneInput.value.trim();
-    state.settings.demoFallback = demoModeCheckbox.checked;
     saveState();
     updateStatusUI();
     showToast('Settings saved');
@@ -2513,7 +2376,7 @@ renderHistory();
 renderStage();
 renderDailyCanvas();
 syncComposerButtons();
-syncServerStatus();
+updateStatusUI();
 if (state.dailyTasks.length > 0 && window.innerWidth > 960) {
   openDailyCanvas();
 }

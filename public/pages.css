@@ -1,0 +1,671 @@
+/* Shared Layout & Components for Admin and Business Case Pages */
+.page-main {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-stage);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: relative;
+}
+
+.page-container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 20px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.page-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-title-row h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.demo-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: #eceff1;
+  color: #5a6368;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.estimate-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-blue-soft);
+  color: #14594b;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kpi-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 12px rgba(16, 56, 44, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.kpi-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Section Card */
+.surface-card {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 14px rgba(16, 56, 44, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.surface-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.surface-card-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.surface-card-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* Responsive Table (Modern Web Guidance) */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.86rem;
+  background: #ffffff;
+  --label-1: "Name";
+  --label-2: "Department";
+  --label-3: "₹ used / ₹ limit";
+  --label-4: "Tasks";
+  --label-5: "👍 %";
+  --label-6: "Last active";
+  --label-7: "Actions";
+}
+
+.admin-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.admin-table thead th {
+  background: var(--bg-subtle);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.admin-table tbody tr:last-child td,
+.admin-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.admin-table tbody th {
+  font-weight: 600;
+  color: var(--text-primary);
+  background: #ffffff;
+  position: sticky;
+  inset-inline-start: 0;
+}
+
+.budget-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-inline-size: 140px;
+}
+
+.budget-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: #e8f2ee;
+  overflow: hidden;
+}
+
+.budget-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: #14594b;
+}
+
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-btn {
+  padding: 5px 11px;
+  min-block-size: 28px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-medium);
+  background: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.table-btn:hover {
+  background: var(--bg-sidebar);
+  color: var(--text-primary);
+}
+
+@container (width < 660px) {
+  .admin-table,
+  .admin-table thead,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table th,
+  .admin-table td {
+    display: block;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody tr {
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 8px 0;
+  }
+
+  .admin-table tbody th {
+    position: static;
+    background: var(--bg-subtle);
+  }
+
+  .admin-table td {
+    border-bottom: 0;
+    padding: 6px 14px;
+    white-space: normal;
+  }
+
+  .admin-table td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 600; color: var(--text-muted); }
+  .admin-table td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 600; color: var(--text-muted); }
+  .admin-table td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--text-muted); }
+  .admin-table td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 600; color: var(--text-muted); }
+  .admin-table td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 600; color: var(--text-muted); }
+  .admin-table td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 600; color: var(--text-muted); }
+}
+
+/* Charts Grid */
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bar-chart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.bar-chart-row {
+  display: grid;
+  grid-template-columns: 82px 1fr 38px;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+
+.bar-chart-label {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.bar-chart-track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: #eaf3ef;
+  overflow: hidden;
+}
+
+.bar-chart-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.bar-chart-val {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.line-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Recent Activity List */
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.activity-row:last-child {
+  border-bottom: 0;
+}
+
+.activity-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.activity-type-pill {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-blue-soft);
+  color: #14594b;
+  font-size: 0.72rem;
+  font-weight: 600;
+  min-inline-size: 74px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.activity-text {
+  min-inline-size: 0;
+}
+
+.activity-summary {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.activity-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.activity-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.activity-cost {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Business Case Page */
+.biz-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.biz-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 14px rgba(16, 56, 44, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.biz-card.is-highlight {
+  background: linear-gradient(135deg, #f3faf6 0%, #ffffff 100%);
+  border-color: rgba(20, 89, 75, 0.25);
+}
+
+.biz-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.biz-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.biz-figure {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.biz-detail {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.arch-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.arch-node {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  text-align: center;
+}
+
+.arch-node-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.arch-node-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.arch-arrow {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #14594b;
+  text-align: center;
+}
+
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.measure-pill {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.measure-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.measure-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  min-block-size: 36px;
+  border-radius: var(--radius-pill);
+  background: #14594b;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.print-btn:hover {
+  opacity: 0.92;
+}
+
+/* Sidebar Static Budget Meter */
+.sidebar-budget-box {
+  margin: 14px 4px 4px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-budget-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.sidebar-budget-text {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sidebar-budget-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: #dcebe4;
+  overflow: hidden;
+}
+
+.sidebar-budget-fill {
+  display: block;
+  height: 100%;
+  width: 64%;
+  border-radius: var(--radius-pill);
+  background: #14594b;
+}
+
+/* Feedback & Time Saved Chips under Sample AI Answer */
+.answer-feedback-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 32px;
+  min-block-size: 30px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.fb-btn:hover {
+  background: var(--bg-subtle);
+  border-color: rgba(20, 89, 75, 0.35);
+}
+
+.time-saved-label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-inline-start: 4px;
+}
+
+.time-chip {
+  padding: 4px 10px;
+  min-block-size: 28px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.time-chip:hover {
+  background: #ffffff;
+  border-color: rgba(20, 89, 75, 0.35);
+  color: var(--text-primary);
+}
+
+/* Sidebar Links (for Admin / Business Case) */
+a.nav-item {
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid,
+  .charts-grid,
+  .biz-grid,
+  .measure-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .arch-flow {
+    grid-template-columns: 1fr;
+  }
+
+  .arch-arrow {
+    transform: rotate(90deg);
+  }
+}
+
+@media print {
+  .sidebar,
+  .stage-header,
+  .print-btn,
+  .sidebar-scrim,
+  .ambient-glow {
+    display: none !important;
+  }
+
+  .app-shell,
+  .page-main {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .page-container {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .biz-card,
+  .surface-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
