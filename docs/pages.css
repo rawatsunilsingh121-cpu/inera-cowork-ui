@@ -354,6 +354,244 @@
   display: block;
 }
 
+/* Department Pie Chart & Drill-Down */
+.dept-insights-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.35fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.dept-pie-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.dept-pie-wrap {
+  width: 210px;
+  height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dept-pie-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dept-pie-slice {
+  cursor: pointer;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+  transform-origin: 105px 105px;
+}
+
+.dept-pie-slice:hover {
+  transform: scale(1.035);
+}
+
+.dept-pie-slice.is-selected {
+  transform: scale(1.045);
+  filter: drop-shadow(0 4px 10px rgba(20, 89, 75, 0.22));
+}
+
+.dept-pie-slice:focus-visible {
+  outline: 2px solid #14594b;
+  outline-offset: 2px;
+}
+
+.dept-legend {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dept-legend-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dept-legend-btn:hover {
+  border-color: rgba(20, 89, 75, 0.35);
+}
+
+.dept-legend-btn.is-selected {
+  border-color: #14594b;
+  background: #f2f9f6;
+}
+
+.dept-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.dept-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dept-legend-meta {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dept-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dept-detail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dept-detail-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dept-detail-metrics {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.dept-subhead {
+  margin: 0 0 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.dept-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dept-task-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dept-task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.83rem;
+}
+
+.dept-task-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dept-task-stat {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.dept-task-sample {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.dept-tips-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dept-tip-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(20, 89, 75, 0.16);
+  background: linear-gradient(135deg, #f5fbf8 0%, #ffffff 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dept-tip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dept-tip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #e2f2ec;
+  color: #14594b;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.dept-tip-impact {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #14594b;
+}
+
+.dept-tip-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dept-tip-detail {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .dept-insights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Recent Activity List */
 .activity-list {
   list-style: none;

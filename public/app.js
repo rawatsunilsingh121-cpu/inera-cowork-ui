@@ -8,6 +8,46 @@ try {
 }
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
+const BACKEND_URL_KEY = 'inera_backend_url';
+
+function syncBackendUrlFromQuery() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramUrl = (params.get('backend') || params.get('api') || '').trim();
+    if (!paramUrl) return;
+    if (paramUrl.toLowerCase() === 'reset' || paramUrl.toLowerCase() === 'local') {
+      localStorage.removeItem(BACKEND_URL_KEY);
+    } else {
+      localStorage.setItem(BACKEND_URL_KEY, paramUrl.replace(/\/+$/, ''));
+    }
+  } catch {
+    // Ignore storage/URL errors
+  }
+}
+syncBackendUrlFromQuery();
+
+function getConfiguredBackendUrl() {
+  try {
+    const saved = localStorage.getItem(BACKEND_URL_KEY) || '';
+    if (saved.trim()) return saved.trim().replace(/\/+$/, '');
+  } catch {
+    // Ignore storage errors
+  }
+  return '';
+}
+
+function getApiBaseUrl() {
+  const configured = getConfiguredBackendUrl();
+  if (configured) return configured;
+  if (isStaticHost()) return 'http://localhost:4300';
+  return '';
+}
+
+function apiUrl(apiPath) {
+  const cleanPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const base = getApiBaseUrl();
+  return base ? `${base}${cleanPath}` : `.${cleanPath}`;
+}
 
 const CURATED_HERO_SUGGESTIONS = [
   'Draft executive memo',
@@ -358,6 +398,7 @@ const settingsDialog = document.getElementById('settings-dialog');
 const settingsForm = document.getElementById('settings-form');
 const userNameInput = document.getElementById('user-name-input');
 const customToneInput = document.getElementById('custom-tone-input');
+const backendUrlInput = document.getElementById('backend-url-input');
 
 const workspaceDialog = document.getElementById('workspace-dialog');
 const workspaceForm = document.getElementById('workspace-form');
@@ -741,14 +782,25 @@ function updateSidebarBudgetMeter(user) {
 }
 
 async function detectBackend() {
-  if (isStaticHost()) return;
+  const base = getApiBaseUrl();
+  if (isStaticHost() && !getConfiguredBackendUrl() && window.location.protocol === 'file:') {
+    return;
+  }
   try {
     const session = getAuthSessionInfo();
     const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
-    const res = await fetch(`./api/health${qs}`);
-    if (!res.ok) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${base ? `${base}/api/health` : './api/health'}${qs}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) {
+      hasBackend = false;
+      return;
+    }
     const data = await res.json();
-    if (data?.ok && data.server === 'claude-cowork-web') {
+    if (data?.ok) {
       hasBackend = true;
       if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
     }
@@ -1001,7 +1053,10 @@ function renderMessages(thread) {
       body.className = 'assistant-body';
 
       if (msg.streaming && !msg.content) {
-        body.innerHTML = `<div class="typing-dots" aria-label="Claude is thinking"><span></span><span></span><span></span></div>`;
+        const statusHtml = msg.statusText
+          ? `<div class="cowork-doc-sub" style="margin-top:6px;">${escapeHtml(msg.statusText)}</div>`
+          : '';
+        body.innerHTML = `<div class="typing-dots" aria-label="INERA is thinking"><span></span><span></span><span></span></div>${statusHtml}`;
       } else {
         const parsed = parseAssistantOutput(msg.content);
         const parts = parsed.text.split(/\[\[COWORK_DOC_(\d+)\]\]/g);
@@ -1510,7 +1565,9 @@ function renderAttachments() {
     const chip = document.createElement('span');
     chip.className = 'attachment-chip';
     let label = att.name;
-    if (/\.csv$/i.test(att.name)) {
+    if (att.meta?.row_count != null && att.meta?.col_count != null) {
+      label = `${att.name} · ${att.meta.row_count} rows × ${att.meta.col_count} cols`;
+    } else if (/\.csv$/i.test(att.name)) {
       const parsed = parseCsv(att.content);
       if (parsed.length > 1) {
         label = `${att.name} · ${parsed.length - 1} rows × ${parsed[0].length} cols`;
@@ -1707,7 +1764,7 @@ async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, sign
   }
 }
 
-async function streamBackendReply(thread, assistantMsg, signal) {
+async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot = []) {
   const session = getAuthSessionInfo();
   const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
   const payloadMessages = thread.messages
@@ -1721,9 +1778,10 @@ async function streamBackendReply(thread, assistantMsg, signal) {
     customTone: state.settings.customTone || '',
     userEmail: session.email || '',
     userName: state.settings.userName || session.name || '',
+    attachedFiles: attachedSnapshot.filter((a) => a.uploaded).map((a) => a.name),
   };
 
-  let res = await fetch('./api/chat', {
+  let res = await fetch(apiUrl('/api/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(requestBody),
@@ -1731,7 +1789,7 @@ async function streamBackendReply(thread, assistantMsg, signal) {
   });
 
   if (res.status === 401) {
-    res = await fetch('./api/chat', {
+    res = await fetch(apiUrl('/api/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...requestBody, demo: true }),
@@ -1740,7 +1798,14 @@ async function streamBackendReply(thread, assistantMsg, signal) {
   }
 
   if (!res.ok || !res.body) {
-    throw new Error(`Server returned HTTP ${res.status}`);
+    let errDetail = `Server returned HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      errDetail = errJson.message || errJson.detail || errJson.error || errDetail;
+    } catch {
+      // Ignore JSON parse failure
+    }
+    throw new Error(errDetail);
   }
 
   const reader = res.body.getReader();
@@ -1763,7 +1828,11 @@ async function streamBackendReply(thread, assistantMsg, signal) {
       } catch {
         continue;
       }
-      if (event.type === 'delta' && event.text) {
+      if (event.type === 'status' && event.text) {
+        assistantMsg.statusText = event.text;
+        renderMessages(thread);
+      } else if (event.type === 'delta' && event.text) {
+        assistantMsg.statusText = '';
         assistantMsg.content += event.text;
         renderMessages(thread);
         const parsed = parseAssistantOutput(assistantMsg.content);
@@ -1773,7 +1842,7 @@ async function streamBackendReply(thread, assistantMsg, signal) {
       } else if (event.type === 'done' && event.user) {
         updateSidebarBudgetMeter(event.user);
       } else if (event.type === 'error') {
-        throw new Error(event.message || 'Claude request failed.');
+        throw new Error(event.message || 'AI request failed.');
       }
     }
   }
@@ -1787,7 +1856,12 @@ async function sendMessage(overridePrompt = null) {
   let fullUserContent = rawText;
   if (pendingAttachments.length > 0) {
     const attText = pendingAttachments
-      .map((a) => `\n\n--- Attached Context: ${a.name} ---\n${a.content}`)
+      .map((a) => {
+        if (a.uploaded && a.meta) {
+          return `\n\n--- Attached Context: ${a.name} (${a.meta.row_count} rows × ${a.meta.col_count} cols) ---\n${a.content}`;
+        }
+        return `\n\n--- Attached Context: ${a.name} ---\n${a.content}`;
+      })
       .join('');
     fullUserContent = (rawText || 'Please review the attached office context.') + attText;
   }
@@ -1837,13 +1911,15 @@ async function sendMessage(overridePrompt = null) {
 
   try {
     if (hasBackend) {
-      await streamBackendReply(thread, assistantMsg, currentAbortController.signal);
+      await streamBackendReply(thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
     } else {
       await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
     }
   } catch (err) {
     if (err.name !== 'AbortError') {
-      assistantMsg.content += `\n\n> **Note:** ${err.message}`;
+      assistantMsg.statusText = '';
+      assistantMsg.content += `\n\n> **Error:** ${err.message}`;
+      showToast(err.message || 'Backend request failed');
     }
   } finally {
     assistantMsg.streaming = false;
@@ -2059,11 +2135,39 @@ hiddenFileInput.addEventListener('change', async () => {
   const files = [...(hiddenFileInput.files || [])];
   if (files.length === 0) return;
   for (const file of files) {
+    const isSpreadsheet = /\.(xlsx|xlsm|xls|csv)$/i.test(file.name);
+    if (hasBackend && isSpreadsheet) {
+      try {
+        showToast(`Parsing ${file.name}...`);
+        const formData = new FormData();
+        formData.append('files', file);
+        const res = await fetch(apiUrl('/api/upload'), { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !Array.isArray(data.files) || data.files.length === 0) {
+          throw new Error(data?.detail || `Failed to parse ${file.name}`);
+        }
+        const parsed = data.files[0];
+        pendingAttachments.push({
+          name: parsed.filename || file.name,
+          uploaded: true,
+          meta: parsed,
+          content: parsed.markdown_preview || `[Uploaded spreadsheet: ${file.name}]`,
+        });
+        showToast(`Ready: ${file.name} (${parsed.row_count} rows)`);
+      } catch (err) {
+        showToast(err.message || `Could not upload ${file.name}`);
+      }
+      continue;
+    }
+
     let content = '';
     if (file.type.startsWith('text/') || /\.(csv|md|txt|json|log)$/i.test(file.name)) {
       content = (await file.text()).slice(0, 24000);
     } else {
       content = `[Attached file: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)]`;
+      if (/\.(xlsx|xlsm|xls)$/i.test(file.name) && !hasBackend) {
+        showToast('Connect the Python backend to parse .xlsx/.xls Excel files.');
+      }
     }
     pendingAttachments.push({ name: file.name, content });
   }
@@ -2398,7 +2502,28 @@ const EXTRA_SUGGESTION_SETS = [
 let suggestionSetIdx = 0;
 
 /* Refresh Smart Suggestions */
-refreshSuggestionsBtn.addEventListener('click', () => {
+refreshSuggestionsBtn.addEventListener('click', async () => {
+  if (hasBackend) {
+    try {
+      const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
+      const res = await fetch(apiUrl('/api/suggest'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: ws?.name || '', mode: state.mode }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.suggestions) && data.suggestions.length > 0) {
+          heroSuggestions = data.suggestions.slice(0, 4);
+          renderHeroSuggestions();
+          showToast('Suggestions refreshed');
+          return;
+        }
+      }
+    } catch {
+      // Fall back to curated sets
+    }
+  }
   suggestionSetIdx = (suggestionSetIdx + 1) % EXTRA_SUGGESTION_SETS.length;
   heroSuggestions = [...EXTRA_SUGGESTION_SETS[suggestionSetIdx]];
   renderHeroSuggestions();
@@ -2409,6 +2534,9 @@ refreshSuggestionsBtn.addEventListener('click', () => {
 function openSettingsDialog() {
   userNameInput.value = state.settings.userName || 'Sunil Rawat';
   customToneInput.value = state.settings.customTone || '';
+  if (backendUrlInput) {
+    backendUrlInput.value = getConfiguredBackendUrl();
+  }
   settingsDialog.showModal();
 }
 
@@ -2426,6 +2554,19 @@ settingsDialog.addEventListener('close', () => {
   if (settingsDialog.returnValue === 'save') {
     state.settings.userName = userNameInput.value.trim() || 'Sunil Rawat';
     state.settings.customTone = customToneInput.value.trim();
+    if (backendUrlInput) {
+      const nextUrl = backendUrlInput.value.trim().replace(/\/+$/, '');
+      try {
+        if (nextUrl) {
+          localStorage.setItem(BACKEND_URL_KEY, nextUrl);
+        } else {
+          localStorage.removeItem(BACKEND_URL_KEY);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      detectBackend();
+    }
     saveState();
     updateStatusUI();
     showToast('Settings saved');

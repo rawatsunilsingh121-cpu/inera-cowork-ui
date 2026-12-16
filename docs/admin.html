@@ -143,6 +143,26 @@
           </div>
         </section>
 
+        <!-- Department AI Usage Pie Chart & Automation Drill-Down -->
+        <section class="surface-card" aria-labelledby="dept-insights-heading">
+          <div class="surface-card-header">
+            <div>
+              <h2 id="dept-insights-heading" class="surface-card-title">AI Usage by Department</h2>
+              <span class="surface-card-sub" id="dept-insights-sub">Click a department slice to see top tasks &amp; automation tips</span>
+            </div>
+            <span class="estimate-tag" id="dept-selected-pill">Accounts · 60%</span>
+          </div>
+
+          <div class="dept-insights-grid">
+            <div class="dept-pie-panel">
+              <div id="dept-pie-chart" class="dept-pie-wrap"></div>
+              <div id="dept-legend" class="dept-legend" role="list" aria-label="Departments"></div>
+            </div>
+
+            <div class="dept-detail-panel" id="dept-detail-panel" aria-live="polite"></div>
+          </div>
+        </section>
+
         <!-- Charts Row -->
         <div class="charts-grid">
           <section class="surface-card" aria-labelledby="tasks-chart-heading">

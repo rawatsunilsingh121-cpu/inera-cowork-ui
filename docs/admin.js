@@ -1,7 +1,28 @@
 import { ADMIN_DEMO_DATA } from './demo-data.js';
 
 const DEMO_MODEL_STORAGE_KEY = 'inera_demo_user_models';
+const BACKEND_URL_KEY = 'inera_backend_url';
 const MODEL_CHOICES = ['Sonnet', 'Haiku', 'Opus'];
+
+function getApiBaseUrl() {
+  try {
+    const saved = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
+    if (saved) return saved.replace(/\/+$/, '');
+  } catch {
+    // Ignore storage errors
+  }
+  const host = window.location.hostname || '';
+  if (window.location.protocol === 'file:' || host.endsWith('.github.io')) {
+    return 'http://localhost:4300';
+  }
+  return '';
+}
+
+function apiUrl(apiPath) {
+  const cleanPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const base = getApiBaseUrl();
+  return base ? `${base}${cleanPath}` : `.${cleanPath}`;
+}
 
 const kpiGrid = document.getElementById('kpi-grid');
 const usersTbody = document.getElementById('users-tbody');
@@ -9,6 +30,10 @@ const tasksBarChart = document.getElementById('tasks-bar-chart');
 const dailyCostChart = document.getElementById('daily-cost-chart');
 const activityList = document.getElementById('activity-list');
 const dataSourceBadge = document.getElementById('data-source-badge');
+const deptPieChart = document.getElementById('dept-pie-chart');
+const deptLegend = document.getElementById('dept-legend');
+const deptDetailPanel = document.getElementById('dept-detail-panel');
+const deptSelectedPill = document.getElementById('dept-selected-pill');
 
 const appShell = document.getElementById('app-shell');
 const sidebarScrim = document.getElementById('sidebar-scrim');
@@ -135,7 +160,7 @@ function renderUsersTable(users) {
 
       select.disabled = true;
       try {
-        const res = await fetch(`./api/admin/users/${encodeURIComponent(user.id)}/model`, {
+        const res = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(user.id)}/model`), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: chosen }),
@@ -255,9 +280,12 @@ function renderRecentActivity(recentActivity) {
 }
 
 async function loadDashboardData() {
-  if (!isStaticHosting()) {
+  if (!(window.location.protocol === 'file:' && !localStorage.getItem(BACKEND_URL_KEY))) {
     try {
-      const res = await fetch('./api/admin/overview');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(apiUrl('/api/admin/overview'), { signal: controller.signal });
+      clearTimeout(timer);
       if (res.ok) {
         const live = await res.json();
         if (live && Array.isArray(live.users)) {
@@ -275,9 +303,288 @@ async function loadDashboardData() {
   return ADMIN_DEMO_DATA;
 }
 
+function buildDepartmentFallback(data) {
+  if (Array.isArray(data.departmentBreakdown) && data.departmentBreakdown.length > 0) {
+    return data.departmentBreakdown;
+  }
+  const palette = ['#14594b', '#3b9680', '#217a67', '#6cb5a2'];
+  const users = Array.isArray(data.users) ? data.users : [];
+  const totalTasks = users.reduce((sum, u) => sum + Number(u.tasks || 0), 0) || 1;
+  const byDept = new Map();
+  for (const u of users) {
+    const dept = u.department || 'General';
+    const cur = byDept.get(dept) || { department: dept, tasks: 0, usedInr: 0, limitInr: 0, usersCount: 0 };
+    cur.tasks += Number(u.tasks || 0);
+    cur.usedInr += Number(u.usedInr || 0);
+    cur.limitInr += Number(u.limitInr || 0);
+    cur.usersCount += 1;
+    byDept.set(dept, cur);
+  }
+  return [...byDept.values()]
+    .sort((a, b) => b.tasks - a.tasks)
+    .map((d, idx) => ({
+      ...d,
+      color: palette[idx % palette.length],
+      sharePct: Math.round((d.tasks / totalTasks) * 100),
+      topTasks: [{ type: 'Excel & Office', count: d.tasks, pct: 100, sample: 'General AI workspace tasks' }],
+      automationTips: [
+        {
+          badge: 'Workflow Preset',
+          title: 'Turn repeated tasks into scheduled templates',
+          detail: 'Save recurring queries and reports as automated Office Cowork workflows.',
+          impact: 'Saves time weekly',
+        },
+      ],
+    }));
+}
+
+function describeDonutArc(cx, cy, rOuter, rInner, startAngleDeg, endAngleDeg) {
+  const rad = (deg) => ((deg - 90) * Math.PI) / 180;
+  const x1 = cx + rOuter * Math.cos(rad(startAngleDeg));
+  const y1 = cy + rOuter * Math.sin(rad(startAngleDeg));
+  const x2 = cx + rOuter * Math.cos(rad(endAngleDeg));
+  const y2 = cy + rOuter * Math.sin(rad(endAngleDeg));
+  const x3 = cx + rInner * Math.cos(rad(endAngleDeg));
+  const y3 = cy + rInner * Math.sin(rad(endAngleDeg));
+  const x4 = cx + rInner * Math.cos(rad(startAngleDeg));
+  const y4 = cy + rInner * Math.sin(rad(startAngleDeg));
+  const largeArc = endAngleDeg - startAngleDeg > 180 ? 1 : 0;
+
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+function renderDepartmentDetail(dept) {
+  if (!deptDetailPanel || !dept) return;
+  if (deptSelectedPill) {
+    deptSelectedPill.textContent = `${dept.department} · ${dept.sharePct}%`;
+  }
+
+  deptDetailPanel.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'dept-detail-head';
+  const title = document.createElement('h3');
+  title.className = 'dept-detail-title';
+  title.textContent = `${dept.department} Department Breakdown`;
+  const metrics = document.createElement('span');
+  metrics.className = 'dept-detail-metrics';
+  metrics.textContent = `${dept.sharePct}% of AI usage · ${dept.tasks} tasks · ₹${Math.round(dept.usedInr).toLocaleString('en-IN')} used`;
+  head.append(title, metrics);
+  deptDetailPanel.appendChild(head);
+
+  const tasksSection = document.createElement('div');
+  const tasksHeading = document.createElement('h4');
+  tasksHeading.className = 'dept-subhead';
+  tasksHeading.textContent = `Most used tasks in ${dept.department}`;
+  tasksSection.appendChild(tasksHeading);
+
+  const taskList = document.createElement('div');
+  taskList.className = 'dept-task-list';
+  const maxTaskCount = Math.max(1, ...(dept.topTasks || []).map((t) => Number(t.count || 0)));
+
+  for (const t of dept.topTasks || []) {
+    const item = document.createElement('div');
+    item.className = 'dept-task-item';
+
+    const top = document.createElement('div');
+    top.className = 'dept-task-top';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'dept-task-name';
+    nameEl.textContent = t.type;
+    const statEl = document.createElement('span');
+    statEl.className = 'dept-task-stat';
+    statEl.textContent = `${t.count} tasks (${t.pct}%)`;
+    top.append(nameEl, statEl);
+
+    const track = document.createElement('div');
+    track.className = 'bar-chart-track';
+    track.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'bar-chart-fill';
+    fill.style.width = `${Math.max(8, Math.round((t.count / maxTaskCount) * 100))}%`;
+    fill.style.background = dept.color || '#14594b';
+    track.appendChild(fill);
+
+    item.append(top, track);
+    if (t.sample) {
+      const sampleEl = document.createElement('span');
+      sampleEl.className = 'dept-task-sample';
+      sampleEl.textContent = `Top use case: ${t.sample}`;
+      item.appendChild(sampleEl);
+    }
+    taskList.appendChild(item);
+  }
+  tasksSection.appendChild(taskList);
+  deptDetailPanel.appendChild(tasksSection);
+
+  const tipsSection = document.createElement('div');
+  const tipsHeading = document.createElement('h4');
+  tipsHeading.className = 'dept-subhead';
+  tipsHeading.textContent = `Automation tips for ${dept.department}`;
+  tipsSection.appendChild(tipsHeading);
+
+  const tipsGrid = document.createElement('div');
+  tipsGrid.className = 'dept-tips-grid';
+  for (const tip of dept.automationTips || []) {
+    const card = document.createElement('div');
+    card.className = 'dept-tip-card';
+
+    const tipTop = document.createElement('div');
+    tipTop.className = 'dept-tip-top';
+    const badge = document.createElement('span');
+    badge.className = 'dept-tip-badge';
+    badge.textContent = tip.badge || 'Automation';
+    const impact = document.createElement('span');
+    impact.className = 'dept-tip-impact';
+    impact.textContent = tip.impact || '';
+    tipTop.append(badge, impact);
+
+    const tipTitle = document.createElement('div');
+    tipTitle.className = 'dept-tip-title';
+    tipTitle.textContent = tip.title;
+
+    const tipDetail = document.createElement('p');
+    tipDetail.className = 'dept-tip-detail';
+    tipDetail.textContent = tip.detail;
+
+    card.append(tipTop, tipTitle, tipDetail);
+    tipsGrid.appendChild(card);
+  }
+  tipsSection.appendChild(tipsGrid);
+  deptDetailPanel.appendChild(tipsSection);
+}
+
+function renderDepartmentInsights(departments) {
+  if (!deptPieChart || !deptLegend || !deptDetailPanel || departments.length === 0) return;
+
+  let selectedDeptName = departments[0].department;
+
+  const render = () => {
+    const totalTasks = Math.max(1, departments.reduce((sum, d) => sum + Number(d.tasks || 0), 0));
+    const activeDept = departments.find((d) => d.department === selectedDeptName) || departments[0];
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'dept-pie-svg');
+    svg.setAttribute('viewBox', '0 0 210 210');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Pie chart of AI usage percentage by department');
+
+    let currentAngle = 0;
+    for (const dept of departments) {
+      const fraction = Number(dept.tasks || 0) / totalTasks;
+      const sweep = fraction * 360;
+      const isSelected = dept.department === activeDept.department;
+
+      let shape;
+      if (fraction >= 0.999) {
+        shape = document.createElementNS(svgNS, 'circle');
+        shape.setAttribute('cx', '105');
+        shape.setAttribute('cy', '105');
+        shape.setAttribute('r', '72');
+        shape.setAttribute('fill', 'none');
+        shape.setAttribute('stroke', dept.color);
+        shape.setAttribute('stroke-width', '36');
+      } else {
+        const endAngle = currentAngle + Math.max(4, sweep - 1.5);
+        shape = document.createElementNS(svgNS, 'path');
+        shape.setAttribute('d', describeDonutArc(105, 105, 92, 54, currentAngle, endAngle));
+        shape.setAttribute('fill', dept.color);
+      }
+
+      shape.setAttribute('class', `dept-pie-slice${isSelected ? ' is-selected' : ''}`);
+      shape.setAttribute('tabindex', '0');
+      shape.setAttribute('role', 'button');
+      shape.setAttribute('aria-pressed', String(isSelected));
+      shape.setAttribute('aria-label', `${dept.department}: ${dept.sharePct}% of AI usage (${dept.tasks} tasks)`);
+
+      const titleEl = document.createElementNS(svgNS, 'title');
+      titleEl.textContent = `${dept.department}: ${dept.sharePct}% (${dept.tasks} tasks · ₹${Math.round(dept.usedInr)})`;
+      shape.appendChild(titleEl);
+
+      const selectDept = () => {
+        selectedDeptName = dept.department;
+        render();
+      };
+      shape.addEventListener('click', selectDept);
+      shape.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectDept();
+        }
+      });
+
+      svg.appendChild(shape);
+      currentAngle += sweep;
+    }
+
+    const centerPct = document.createElementNS(svgNS, 'text');
+    centerPct.setAttribute('x', '105');
+    centerPct.setAttribute('y', '102');
+    centerPct.setAttribute('text-anchor', 'middle');
+    centerPct.setAttribute('font-size', '22');
+    centerPct.setAttribute('font-weight', '700');
+    centerPct.setAttribute('fill', '#112921');
+    centerPct.textContent = `${activeDept.sharePct}%`;
+
+    const centerLabel = document.createElementNS(svgNS, 'text');
+    centerLabel.setAttribute('x', '105');
+    centerLabel.setAttribute('y', '120');
+    centerLabel.setAttribute('text-anchor', 'middle');
+    centerLabel.setAttribute('font-size', '11');
+    centerLabel.setAttribute('font-weight', '600');
+    centerLabel.setAttribute('fill', '#5d766d');
+    centerLabel.textContent = activeDept.department;
+
+    svg.append(centerPct, centerLabel);
+    deptPieChart.innerHTML = '';
+    deptPieChart.appendChild(svg);
+
+    deptLegend.innerHTML = '';
+    for (const dept of departments) {
+      const isSelected = dept.department === activeDept.department;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `dept-legend-btn${isSelected ? ' is-selected' : ''}`;
+      btn.setAttribute('aria-pressed', String(isSelected));
+
+      const left = document.createElement('span');
+      left.className = 'dept-legend-left';
+      const dot = document.createElement('span');
+      dot.className = 'dept-legend-dot';
+      dot.style.background = dept.color;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = dept.department;
+      left.append(dot, nameSpan);
+
+      const meta = document.createElement('span');
+      meta.className = 'dept-legend-meta';
+      meta.textContent = `${dept.sharePct}% · ${dept.tasks} tasks`;
+
+      btn.append(left, meta);
+      btn.addEventListener('click', () => {
+        selectedDeptName = dept.department;
+        render();
+      });
+      deptLegend.appendChild(btn);
+    }
+
+    renderDepartmentDetail(activeDept);
+  };
+
+  render();
+}
+
 const dashboardData = await loadDashboardData();
 renderKpis(dashboardData.kpis);
 renderUsersTable(dashboardData.users);
+renderDepartmentInsights(buildDepartmentFallback(dashboardData));
 renderTasksByTypeChart(dashboardData.tasksByType);
 renderDailyCostLineChart(dashboardData.dailyCost30Days);
 renderRecentActivity(dashboardData.recentActivity);
