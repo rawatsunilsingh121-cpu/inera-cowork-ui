@@ -9,7 +9,8 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://algorithm-enjoy-advanced-foo.trycloudflare.com';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://affiliated-influenced-updating-universities.trycloudflare.com';
+let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
   try {
@@ -44,6 +45,7 @@ function getConfiguredBackendUrl() {
 }
 
 function getApiBaseUrl() {
+  if (activeFallbackBaseUrl) return activeFallbackBaseUrl;
   const configured = getConfiguredBackendUrl();
   if (configured) return configured;
   if (window.location.hostname.endsWith('.github.io')) return DEFAULT_GITHUB_BACKEND_URL;
@@ -798,35 +800,50 @@ function updateSidebarBudgetMeter(user) {
   if (fillEl) fillEl.style.width = `${pctLeft}%`;
 }
 
+async function probeHealthAt(base, qs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${base ? `${base}/api/health` : './api/health'}${qs}`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.ok ? data : null;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
 async function detectBackend() {
   const base = getApiBaseUrl();
   if (isStaticHost() && !getConfiguredBackendUrl() && window.location.protocol === 'file:' && !window.location.hostname) {
     return false;
   }
   const run = (async () => {
-    try {
-      const session = getAuthSessionInfo();
-      const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(`${base ? `${base}/api/health` : './api/health'}${qs}`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        hasBackend = false;
-        return false;
+    const session = getAuthSessionInfo();
+    const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
+    const candidates = [base];
+    if (window.location.hostname.endsWith('.github.io')) {
+      for (const localCandidate of ['http://127.0.0.1:4300', 'http://localhost:4300']) {
+        if (!candidates.includes(localCandidate)) candidates.push(localCandidate);
       }
-      const data = await res.json();
-      if (data?.ok) {
+    }
+    for (const candidate of candidates) {
+      const data = await probeHealthAt(candidate, qs);
+      if (data) {
         hasBackend = true;
+        if (candidate !== base && candidate.startsWith('http://127.0.0.1') || candidate !== base && candidate.startsWith('http://localhost')) {
+          activeFallbackBaseUrl = candidate;
+        }
         if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
         renderDailyReminders();
         return true;
       }
-    } catch {
-      hasBackend = false;
     }
+    hasBackend = false;
     return false;
   })();
   backendDetectPromise = run;
@@ -2000,12 +2017,26 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
     attachedFiles: attachedSnapshot.filter((a) => a.uploaded).map((a) => a.name),
   };
 
-  let res = await fetch(apiUrl('/api/chat'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(requestBody),
-    signal,
-  });
+  let res;
+  try {
+    res = await fetch(apiUrl('/api/chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody),
+      signal,
+    });
+  } catch (networkErr) {
+    if (networkErr.name === 'AbortError') throw networkErr;
+    // If tunnel dropped while running locally, automatically fail over to localhost:4300
+    const recovered = await detectBackend();
+    if (!recovered) throw networkErr;
+    res = await fetch(apiUrl('/api/chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody),
+      signal,
+    });
+  }
 
   if (res.status === 401) {
     res = await fetch(apiUrl('/api/chat'), {

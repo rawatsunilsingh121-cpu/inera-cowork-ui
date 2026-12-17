@@ -2,7 +2,8 @@ import { ADMIN_DEMO_DATA } from './demo-data.js';
 
 const DEMO_MODEL_STORAGE_KEY = 'inera_demo_user_models';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://algorithm-enjoy-advanced-foo.trycloudflare.com';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://affiliated-influenced-updating-universities.trycloudflare.com';
+let activeFallbackBaseUrl = '';
 const MODEL_CHOICES = ['Sonnet', 'Haiku', 'Opus'];
 
 try {
@@ -25,6 +26,7 @@ try {
 }
 
 function getApiBaseUrl() {
+  if (activeFallbackBaseUrl) return activeFallbackBaseUrl;
   try {
     const saved = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
     if (saved) return saved.replace(/\/+$/, '');
@@ -309,21 +311,31 @@ function renderRecentActivity(recentActivity) {
 
 async function loadDashboardData() {
   if (!(window.location.protocol === 'file:' && !localStorage.getItem(BACKEND_URL_KEY))) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(apiUrl('/api/admin/overview'), { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const live = await res.json();
-        if (live && Array.isArray(live.users)) {
-          isLiveServer = true;
-          if (dataSourceBadge) dataSourceBadge.textContent = 'Company DB';
-          return live;
+    const candidates = [getApiBaseUrl()];
+    if ((window.location.hostname || '').endsWith('.github.io')) {
+      candidates.push('http://127.0.0.1:4300', 'http://localhost:4300');
+    }
+    for (const base of candidates) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const url = base ? `${base}/api/admin/overview` : './api/admin/overview';
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const live = await res.json();
+          if (live && Array.isArray(live.users)) {
+            isLiveServer = true;
+            if (base && (base.startsWith('http://127.0.0.1') || base.startsWith('http://localhost'))) {
+              activeFallbackBaseUrl = base;
+            }
+            if (dataSourceBadge) dataSourceBadge.textContent = 'Company DB';
+            return live;
+          }
         }
+      } catch {
+        // Try next candidate
       }
-    } catch {
-      // Fall back cleanly to static demo data
     }
   }
   isLiveServer = false;
