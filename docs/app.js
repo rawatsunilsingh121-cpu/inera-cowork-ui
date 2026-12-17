@@ -377,7 +377,7 @@ const TASK_TYPE_DEFINITIONS = [
   {
     key: 'docs',
     label: 'Docs & Briefs',
-    color: '#237a67',
+    color: '#2563eb',
     icon: './assets/task-docs-3d.png',
     prompt: 'Draft an executive brief and action plan for ',
     match: (text) => /\b(brief|memo|proposal|plan|doc|sop|report|launch)\b/i.test(text),
@@ -385,7 +385,7 @@ const TASK_TYPE_DEFINITIONS = [
   {
     key: 'email',
     label: 'Emails & Replies',
-    color: '#3f9984',
+    color: '#d96b38',
     icon: './assets/task-email-3d.png',
     prompt: 'Write a clear client update email about ',
     match: (text) => /\b(email|reply|stakeholder|update|follow-up|board)\b/i.test(text),
@@ -393,7 +393,7 @@ const TASK_TYPE_DEFINITIONS = [
   {
     key: 'notes',
     label: 'Notes & Chat',
-    color: '#76bba9',
+    color: '#6d5bd0',
     icon: './assets/task-notes-3d.png',
     prompt: 'Summarize meeting notes and extract action items for ',
     match: () => true,
@@ -1721,7 +1721,7 @@ function renderTaskTypeGraph() {
     const barPct = count === 0 ? 12 : Math.max(18, Math.round((count / maxCount) * 100));
     row.innerHTML = `
       <span class="task-graph-icon-badge" aria-hidden="true">
-        <img src="${def.icon}?v=20261217g" alt="" loading="lazy" />
+        <img src="${def.icon}?v=20261217h" alt="" loading="lazy" />
       </span>
       <span class="task-graph-label">${escapeHtml(def.label)}</span>
       <span class="task-graph-bar-track" aria-hidden="true">
