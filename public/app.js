@@ -9,7 +9,7 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://journalism-helpful-warming-commit.trycloudflare.com';
+const DEFAULT_GITHUB_BACKEND_URL = '';
 let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
@@ -25,8 +25,14 @@ function syncBackendUrlFromQuery() {
       return;
     }
     const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
-    if (existing && existing.includes('.trycloudflare.com') && existing !== DEFAULT_GITHUB_BACKEND_URL) {
-      localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
+    if (existing && existing.includes('.trycloudflare.com')) {
+      if (DEFAULT_GITHUB_BACKEND_URL) {
+        if (existing !== DEFAULT_GITHUB_BACKEND_URL) {
+          localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
+        }
+      } else {
+        localStorage.removeItem(BACKEND_URL_KEY);
+      }
     }
   } catch {
     // Ignore storage/URL errors
