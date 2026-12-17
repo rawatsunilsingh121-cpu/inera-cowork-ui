@@ -370,6 +370,7 @@ const TASK_TYPE_DEFINITIONS = [
     key: 'excel',
     label: 'Excel & Tables',
     color: '#14594b',
+    icon: './assets/task-excel-3d.png',
     prompt: 'Build an Excel tracker table with columns and formulas for ',
     match: (text) => /\b(excel|csv|table|matrix|sheet|tracker|scorecard|sales|budget)\b/i.test(text),
   },
@@ -377,6 +378,7 @@ const TASK_TYPE_DEFINITIONS = [
     key: 'docs',
     label: 'Docs & Briefs',
     color: '#237a67',
+    icon: './assets/task-docs-3d.png',
     prompt: 'Draft an executive brief and action plan for ',
     match: (text) => /\b(brief|memo|proposal|plan|doc|sop|report|launch)\b/i.test(text),
   },
@@ -384,6 +386,7 @@ const TASK_TYPE_DEFINITIONS = [
     key: 'email',
     label: 'Emails & Replies',
     color: '#3f9984',
+    icon: './assets/task-email-3d.png',
     prompt: 'Write a clear client update email about ',
     match: (text) => /\b(email|reply|stakeholder|update|follow-up|board)\b/i.test(text),
   },
@@ -391,6 +394,7 @@ const TASK_TYPE_DEFINITIONS = [
     key: 'notes',
     label: 'Notes & Chat',
     color: '#76bba9',
+    icon: './assets/task-notes-3d.png',
     prompt: 'Summarize meeting notes and extract action items for ',
     match: () => true,
   },
@@ -1716,7 +1720,9 @@ function renderTaskTypeGraph() {
     row.className = 'task-graph-row';
     const barPct = count === 0 ? 12 : Math.max(18, Math.round((count / maxCount) * 100));
     row.innerHTML = `
-      <span class="task-graph-dot" style="background:${def.color}" aria-hidden="true"></span>
+      <span class="task-graph-icon-badge" aria-hidden="true">
+        <img src="${def.icon}?v=20261217g" alt="" loading="lazy" />
+      </span>
       <span class="task-graph-label">${escapeHtml(def.label)}</span>
       <span class="task-graph-bar-track" aria-hidden="true">
         <span class="task-graph-bar-fill" style="width:${barPct}%;background:${def.color}"></span>
