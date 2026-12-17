@@ -1,5 +1,20 @@
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const AUTH_KEY = 'inera_auth_session';
+const BACKEND_URL_KEY = 'inera_backend_url';
+
+try {
+  const params = new URLSearchParams(window.location.search);
+  const backendParam = (params.get('backend') || params.get('api') || '').trim();
+  if (backendParam) {
+    if (backendParam.toLowerCase() === 'reset' || backendParam.toLowerCase() === 'local') {
+      localStorage.removeItem(BACKEND_URL_KEY);
+    } else {
+      localStorage.setItem(BACKEND_URL_KEY, backendParam.replace(/\/+$/, ''));
+    }
+  }
+} catch {
+  // Ignore URL/storage errors
+}
 
 const loginForm = document.getElementById('login-form');
 const emailInput = document.getElementById('email');

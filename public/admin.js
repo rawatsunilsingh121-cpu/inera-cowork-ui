@@ -4,6 +4,20 @@ const DEMO_MODEL_STORAGE_KEY = 'inera_demo_user_models';
 const BACKEND_URL_KEY = 'inera_backend_url';
 const MODEL_CHOICES = ['Sonnet', 'Haiku', 'Opus'];
 
+try {
+  const params = new URLSearchParams(window.location.search);
+  const backendParam = (params.get('backend') || params.get('api') || '').trim();
+  if (backendParam) {
+    if (backendParam.toLowerCase() === 'reset' || backendParam.toLowerCase() === 'local') {
+      localStorage.removeItem(BACKEND_URL_KEY);
+    } else {
+      localStorage.setItem(BACKEND_URL_KEY, backendParam.replace(/\/+$/, ''));
+    }
+  }
+} catch {
+  // Ignore URL/storage errors
+}
+
 function getApiBaseUrl() {
   try {
     const saved = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
