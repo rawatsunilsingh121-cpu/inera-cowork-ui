@@ -283,6 +283,7 @@ let pendingAttachments = [];
 let activeCanvasDoc = { title: 'Office Deliverable', kind: 'document', content: '' };
 let canvasEditMode = false;
 let hasBackend = false;
+let backendDetectPromise = null;
 let isGenerating = false;
 let currentAbortController = null;
 let heroSuggestions = [...CURATED_HERO_SUGGESTIONS];
@@ -799,31 +800,37 @@ function updateSidebarBudgetMeter(user) {
 
 async function detectBackend() {
   const base = getApiBaseUrl();
-  if (isStaticHost() && !getConfiguredBackendUrl() && window.location.protocol === 'file:') {
-    return;
+  if (isStaticHost() && !getConfiguredBackendUrl() && window.location.protocol === 'file:' && !window.location.hostname) {
+    return false;
   }
-  try {
-    const session = getAuthSessionInfo();
-    const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(`${base ? `${base}/api/health` : './api/health'}${qs}`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) {
+  const run = (async () => {
+    try {
+      const session = getAuthSessionInfo();
+      const qs = session.email ? `?email=${encodeURIComponent(session.email)}` : '';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(`${base ? `${base}/api/health` : './api/health'}${qs}`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) {
+        hasBackend = false;
+        return false;
+      }
+      const data = await res.json();
+      if (data?.ok) {
+        hasBackend = true;
+        if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
+        renderDailyReminders();
+        return true;
+      }
+    } catch {
       hasBackend = false;
-      return;
     }
-    const data = await res.json();
-    if (data?.ok) {
-      hasBackend = true;
-      if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
-      renderDailyReminders();
-    }
-  } catch {
-    hasBackend = false;
-  }
+    return false;
+  })();
+  backendDetectPromise = run;
+  return run;
 }
 
 function updateStatusUI() {
@@ -2123,7 +2130,14 @@ async function sendMessage(overridePrompt = null) {
   currentAbortController = new AbortController();
 
   try {
-    if (hasBackend) {
+    if (!hasBackend && backendDetectPromise) {
+      await backendDetectPromise;
+    }
+    if (!hasBackend && getApiBaseUrl()) {
+      await detectBackend();
+    }
+    if (hasBackend || getApiBaseUrl()) {
+      hasBackend = true;
       await streamBackendReply(thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
     } else {
       await streamLocalPreviewReply(rawText, state.mode, thread, assistantMsg, currentAbortController.signal, attachedSnapshot);
