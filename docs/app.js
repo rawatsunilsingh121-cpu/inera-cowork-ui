@@ -1053,6 +1053,22 @@ function renderStage() {
   }
 }
 
+const COPY_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="4.5" width="10.5" height="13" rx="2"/><path d="M5 8.5v9.5a2 2 0 0 0 2 2h8.5"/></svg>`;
+const CHECK_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+const REPLY_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h11a5 5 0 0 1 0 10H7"/></svg>`;
+
+function formatRelativeTime(ts) {
+  if (!ts) return 'Just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 function renderMessages(thread) {
   messagesList.innerHTML = '';
   thread.messages.forEach((msg, idx) => {
@@ -1110,15 +1126,60 @@ function renderMessages(thread) {
           const actions = document.createElement('div');
           actions.className = 'msg-meta-actions';
 
+          const timeLabel = document.createElement('span');
+          timeLabel.className = 'msg-timestamp';
+          timeLabel.textContent = formatRelativeTime(msg.createdAt || thread.updatedAt);
+          actions.appendChild(timeLabel);
+
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
-          copyBtn.className = 'micro-action-btn';
-          copyBtn.textContent = 'Copy';
+          copyBtn.className = 'micro-action-btn micro-icon-btn';
+          copyBtn.setAttribute('aria-label', 'Copy response');
+          copyBtn.title = 'Copy';
+          copyBtn.innerHTML = COPY_ICON_SVG;
           copyBtn.addEventListener('click', async () => {
-            await navigator.clipboard.writeText(parsed.text || msg.content);
+            const textToCopy = parsed.text || msg.content;
+            try {
+              await navigator.clipboard.writeText(textToCopy);
+            } catch {
+              const ta = document.createElement('textarea');
+              ta.value = textToCopy;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+            }
+            copyBtn.innerHTML = CHECK_ICON_SVG;
+            copyBtn.classList.add('is-copied');
             showToast('Copied response');
+            setTimeout(() => {
+              copyBtn.innerHTML = COPY_ICON_SVG;
+              copyBtn.classList.remove('is-copied');
+            }, 1800);
           });
           actions.appendChild(copyBtn);
+
+          const replyBtn = document.createElement('button');
+          replyBtn.type = 'button';
+          replyBtn.className = 'micro-action-btn micro-icon-btn';
+          replyBtn.setAttribute('aria-label', 'Follow up on this response');
+          replyBtn.title = 'Reply / Follow up';
+          replyBtn.innerHTML = REPLY_ICON_SVG;
+          replyBtn.addEventListener('click', () => {
+            const firstLine = (parsed.text || msg.content || '')
+              .split('\n')
+              .map((line) => line.trim())
+              .find(Boolean) || '';
+            const snippet = firstLine.replace(/^#+\s*/, '').slice(0, 60);
+            if (!promptInput.value.trim() && snippet) {
+              promptInput.value = `Regarding "${snippet}${firstLine.length > 60 ? '...' : ''}": `;
+            }
+            promptInput.focus();
+            syncComposerButtons();
+          });
+          actions.appendChild(replyBtn);
 
           const toCanvasBtn = document.createElement('button');
           toCanvasBtn.type = 'button';
@@ -2139,9 +2200,10 @@ async function sendMessage(overridePrompt = null) {
     role: 'user',
     content: fullUserContent,
     displayContent: rawText || `Attached: ${pendingAttachments.map((a) => a.name).join(', ')}`,
+    createdAt: Date.now(),
   });
 
-  const assistantMsg = { role: 'assistant', content: '', streaming: true };
+  const assistantMsg = { role: 'assistant', content: '', streaming: true, createdAt: Date.now() };
   thread.messages.push(assistantMsg);
 
   const attachedSnapshot = [...pendingAttachments];
@@ -2181,6 +2243,7 @@ async function sendMessage(overridePrompt = null) {
     }
   } finally {
     assistantMsg.streaming = false;
+    assistantMsg.createdAt = Date.now();
     isGenerating = false;
     currentAbortController = null;
     const parsedFinal = parseAssistantOutput(assistantMsg.content);

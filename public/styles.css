@@ -732,13 +732,22 @@ button {
 .msg-meta-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+.msg-timestamp {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-right: 4px;
+  user-select: none;
 }
 
 .micro-action-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 4px 10px;
   min-block-size: 28px;
@@ -746,12 +755,24 @@ button {
   font-size: 0.76rem;
   color: var(--text-muted);
   border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.micro-icon-btn {
+  padding: 4px 7px;
+  min-inline-size: 28px;
+  border-radius: 8px;
 }
 
 .micro-action-btn:hover {
   background: var(--bg-subtle);
   border-color: var(--border-subtle);
   color: var(--text-primary);
+}
+
+.micro-action-btn.is-copied {
+  color: var(--accent, #1f6f58);
+  background: var(--bg-subtle);
 }
 
 /* Inline Cowork Deliverable Card inside Chat */
