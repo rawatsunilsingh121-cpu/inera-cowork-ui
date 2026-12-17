@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const AUTH_KEY = 'inera_auth_session';
 const BACKEND_URL_KEY = 'inera_backend_url';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://algorithm-enjoy-advanced-foo.trycloudflare.com';
 
 try {
   const params = new URLSearchParams(window.location.search);
@@ -10,6 +11,11 @@ try {
       localStorage.removeItem(BACKEND_URL_KEY);
     } else {
       localStorage.setItem(BACKEND_URL_KEY, backendParam.replace(/\/+$/, ''));
+    }
+  } else {
+    const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
+    if (existing && existing.includes('.trycloudflare.com') && existing !== DEFAULT_GITHUB_BACKEND_URL) {
+      localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
     }
   }
 } catch {

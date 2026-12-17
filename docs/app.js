@@ -9,16 +9,23 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://algorithm-enjoy-advanced-foo.trycloudflare.com';
 
 function syncBackendUrlFromQuery() {
   try {
     const params = new URLSearchParams(window.location.search);
     const paramUrl = (params.get('backend') || params.get('api') || '').trim();
-    if (!paramUrl) return;
-    if (paramUrl.toLowerCase() === 'reset' || paramUrl.toLowerCase() === 'local') {
-      localStorage.removeItem(BACKEND_URL_KEY);
-    } else {
-      localStorage.setItem(BACKEND_URL_KEY, paramUrl.replace(/\/+$/, ''));
+    if (paramUrl) {
+      if (paramUrl.toLowerCase() === 'reset' || paramUrl.toLowerCase() === 'local') {
+        localStorage.removeItem(BACKEND_URL_KEY);
+      } else {
+        localStorage.setItem(BACKEND_URL_KEY, paramUrl.replace(/\/+$/, ''));
+      }
+      return;
+    }
+    const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
+    if (existing && existing.includes('.trycloudflare.com') && existing !== DEFAULT_GITHUB_BACKEND_URL) {
+      localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
     }
   } catch {
     // Ignore storage/URL errors
@@ -39,6 +46,7 @@ function getConfiguredBackendUrl() {
 function getApiBaseUrl() {
   const configured = getConfiguredBackendUrl();
   if (configured) return configured;
+  if (window.location.hostname.endsWith('.github.io')) return DEFAULT_GITHUB_BACKEND_URL;
   if (isStaticHost()) return 'http://localhost:4300';
   return '';
 }

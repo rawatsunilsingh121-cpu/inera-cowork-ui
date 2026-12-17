@@ -2,6 +2,7 @@ import { ADMIN_DEMO_DATA } from './demo-data.js';
 
 const DEMO_MODEL_STORAGE_KEY = 'inera_demo_user_models';
 const BACKEND_URL_KEY = 'inera_backend_url';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://algorithm-enjoy-advanced-foo.trycloudflare.com';
 const MODEL_CHOICES = ['Sonnet', 'Haiku', 'Opus'];
 
 try {
@@ -12,6 +13,11 @@ try {
       localStorage.removeItem(BACKEND_URL_KEY);
     } else {
       localStorage.setItem(BACKEND_URL_KEY, backendParam.replace(/\/+$/, ''));
+    }
+  } else {
+    const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
+    if (existing && existing.includes('.trycloudflare.com') && existing !== DEFAULT_GITHUB_BACKEND_URL) {
+      localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
     }
   }
 } catch {
@@ -26,7 +32,8 @@ function getApiBaseUrl() {
     // Ignore storage errors
   }
   const host = window.location.hostname || '';
-  if (window.location.protocol === 'file:' || host.endsWith('.github.io')) {
+  if (host.endsWith('.github.io')) return DEFAULT_GITHUB_BACKEND_URL;
+  if (window.location.protocol === 'file:') {
     return 'http://localhost:4300';
   }
   return '';
