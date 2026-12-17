@@ -49,11 +49,14 @@ function apiUrl(apiPath) {
   return base ? `${base}${cleanPath}` : `.${cleanPath}`;
 }
 
+const WELCOME_MESSAGE =
+  "Hi! I'm INERA AI Assistant. Your intelligent work partner. I help you complete tasks, simplify workflows, access business information and automate repetitive activities. What would you like to get done today?";
+
 const CURATED_HERO_SUGGESTIONS = [
-  'Draft executive memo',
-  'Build Excel tracker table',
-  'Write client update email',
-  'Extract meeting action items',
+  'Show outstanding balances across customers',
+  'Generate customer-wise sales report',
+  'Draft overdue payment reminder email',
+  'Analyze uploaded Excel spreadsheet',
 ];
 
 const OFFICE_TEMPLATES = [
@@ -346,6 +349,7 @@ const dailyRingFill = document.getElementById('daily-ring-fill');
 const dailyPendingNum = document.getElementById('daily-pending-num');
 const dailyPendingSub = document.getElementById('daily-pending-sub');
 const dailyTaskList = document.getElementById('daily-task-list');
+const dailyRemindersList = document.getElementById('daily-reminders-list');
 const dailyEmptyState = document.getElementById('daily-empty-state');
 const taskGraphStacked = document.getElementById('task-graph-stacked');
 const taskGraphRows = document.getElementById('task-graph-rows');
@@ -922,22 +926,10 @@ function getActiveThread() {
 }
 
 const MOTIVATIONAL_LINES = [
-  'Reimagine What’s Possible.',
-  'Small steady steps today build remarkable results tomorrow.',
-  'Clarity turns big goals into calm, doable work.',
-  'Start with the one task that moves everything else forward.',
-  'Progress beats perfection — let’s make today count.',
-  'Every great harvest begins with consistent daily care.',
-  'Focus on what matters most; the rest can wait.',
-  'One clear decision saves ten meetings.',
-  'Build momentum early, and the rest of the day flows.',
-  'Simple systems make hard work feel effortless.',
-  'Do the meaningful thing first — you’ve got this.',
-  'Turn today’s ideas into something you can ship.',
-  'Steady focus compounds faster than frantic speed.',
+  WELCOME_MESSAGE,
 ];
 
-let currentMotivationLine = '';
+let currentMotivationLine = WELCOME_MESSAGE;
 
 function pickMotivationalLine() {
   let prevIdx = -1;
@@ -966,12 +958,11 @@ function getTimeGreeting() {
 }
 
 function updateModeUI() {
-  promptInput.placeholder = 'Ask Inera anything...';
+  promptInput.placeholder = 'Ask Inera anything or run a workflow...';
   const fullName = state.settings.userName?.trim() || 'Sunil';
   const firstName = fullName.split(/\s+/)[0];
   heroTitle.textContent = `${getTimeGreeting()}, ${firstName}`;
-  if (!currentMotivationLine) pickMotivationalLine();
-  if (heroMotivation) heroMotivation.textContent = currentMotivationLine;
+  if (heroMotivation) heroMotivation.textContent = WELCOME_MESSAGE;
 }
 
 function renderHeroSuggestions() {
@@ -1110,15 +1101,60 @@ function renderMessages(thread) {
           const feedbackRow = document.createElement('div');
           feedbackRow.className = 'answer-feedback-row';
           feedbackRow.setAttribute('aria-label', 'Answer feedback and time saved');
-          feedbackRow.innerHTML = `
-            <button type="button" class="fb-btn" aria-label="Thumbs up">👍</button>
-            <button type="button" class="fb-btn" aria-label="Thumbs down">👎</button>
-            <span class="time-saved-label">Time saved:</span>
-            <button type="button" class="time-chip">5 min</button>
-            <button type="button" class="time-chip">15 min</button>
-            <button type="button" class="time-chip">30 min</button>
-            <button type="button" class="time-chip">1 hr+</button>
-          `;
+
+          const submitFeedback = async (payload) => {
+            if (payload.rating) msg.rating = payload.rating;
+            if (payload.timeSavedMin) msg.timeSavedMin = payload.timeSavedMin;
+            saveState();
+            renderMessages(thread);
+            if (hasBackend) {
+              try {
+                await fetch(apiUrl('/api/feedback'), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ logId: msg.logId || null, ...payload }),
+                });
+              } catch {
+                // Keep local feedback state even if offline
+              }
+            }
+            showToast(payload.timeSavedMin ? `Logged ${payload.savedLabel || payload.timeSavedMin + ' min'} saved` : 'Feedback recorded');
+          };
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = `fb-btn${msg.rating === 'up' ? ' is-selected' : ''}`;
+          upBtn.setAttribute('aria-label', 'Thumbs up');
+          upBtn.textContent = '👍';
+          upBtn.addEventListener('click', () => submitFeedback({ rating: 'up' }));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = `fb-btn${msg.rating === 'down' ? ' is-selected' : ''}`;
+          downBtn.setAttribute('aria-label', 'Thumbs down');
+          downBtn.textContent = '👎';
+          downBtn.addEventListener('click', () => submitFeedback({ rating: 'down' }));
+
+          const labelEl = document.createElement('span');
+          labelEl.className = 'time-saved-label';
+          labelEl.textContent = 'Time saved:';
+
+          feedbackRow.append(upBtn, downBtn, labelEl);
+
+          for (const [chipLabel, mins] of [
+            ['5 min', 5],
+            ['15 min', 15],
+            ['30 min', 30],
+            ['1 hr+', 60],
+          ]) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `time-chip${msg.timeSavedMin === mins ? ' is-selected' : ''}`;
+            chip.textContent = chipLabel;
+            chip.addEventListener('click', () => submitFeedback({ timeSavedMin: mins, savedLabel: chipLabel }));
+            feedbackRow.appendChild(chip);
+          }
+
           body.appendChild(feedbackRow);
 
           if (idx === thread.messages.length - 1 && parsed.suggestions.length > 0) {
@@ -1202,9 +1238,107 @@ function renderSubView() {
   });
 
   if (activeSubView === 'office') {
-    title.textContent = 'Office Cowork Hub';
+    title.textContent = 'Office Cowork & Workflows';
     header.append(title, backBtn);
     panelView.appendChild(header);
+
+    const wfHeading = document.createElement('h2');
+    wfHeading.className = 'panel-section-heading';
+    wfHeading.textContent = 'Reusable Department Workflows';
+    panelView.appendChild(wfHeading);
+
+    const wfGrid = document.createElement('div');
+    wfGrid.className = 'panel-grid';
+    panelView.appendChild(wfGrid);
+
+    const renderWorkflowCards = (workflows) => {
+      wfGrid.innerHTML = '';
+      for (const wf of workflows) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'panel-card';
+        const approvalTag = wf.requiresManagerApproval ? ' · Approval required' : '';
+        card.innerHTML = `
+          <span class="panel-card-tag">${escapeHtml(wf.department)} · ${escapeHtml(wf.integration)}${escapeHtml(approvalTag)}</span>
+          <span class="panel-card-title">${escapeHtml(wf.title)}</span>
+          <span class="panel-card-desc">${escapeHtml(wf.description)}</span>`;
+        card.addEventListener('click', async () => {
+          const session = getAuthSessionInfo();
+          if (hasBackend && wf.id) {
+            try {
+              const res = await fetch(apiUrl(`/api/workflows/${encodeURIComponent(wf.id)}/run`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestedBy: state.settings.userName || session.name || 'Workspace User' }),
+              });
+              const data = await res.json();
+              if (res.ok && data.status === 'pending_approval') {
+                showToast('Submitted to Admin Manager Approval queue');
+                renderDailyReminders();
+                return;
+              }
+            } catch {
+              // Fall back to direct execution
+            }
+          }
+          if (wf.requiresManagerApproval && !hasBackend) {
+            showToast('Approval required in Admin before batch dispatch');
+          }
+          activeSubView = null;
+          activeThreadId = null;
+          state.mode = 'merged';
+          updateNavActiveState();
+          renderStage();
+          promptInput.value = wf.promptTemplate;
+          syncComposerButtons();
+          sendMessage();
+        });
+        wfGrid.appendChild(card);
+      }
+    };
+
+    const fallbackWorkflows = [
+      {
+        title: 'SAP Overdue Balance & Aging Check',
+        department: 'Accounts',
+        integration: 'SAP + Excel',
+        description: 'Pulls open & overdue customer balances from SAP exports and builds an aging table.',
+        promptTemplate: 'Show outstanding balance across all customers and highlight overdue accounts',
+        requiresManagerApproval: false,
+      },
+      {
+        title: 'Customer-Wise Sales & GST Report',
+        department: 'Sales',
+        integration: 'SAP + Excel',
+        description: 'Aggregates invoiced taxable value, GST, collections, and outstanding % per customer.',
+        promptTemplate: 'Generate customer-wise sales report with collection percentage',
+        requiresManagerApproval: false,
+      },
+      {
+        title: 'Batch Distributor Payment Reminder Emails',
+        department: 'Sales',
+        integration: 'SAP + Email',
+        description: 'Prepares tailored payment reminders for overdue accounts (requires manager approval).',
+        promptTemplate: 'Draft payment reminder emails for overdue SAP invoices',
+        requiresManagerApproval: true,
+      },
+    ];
+    renderWorkflowCards(fallbackWorkflows);
+    if (hasBackend) {
+      fetch(apiUrl('/api/workflows'))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && Array.isArray(d.workflows) && d.workflows.length > 0) {
+            renderWorkflowCards(d.workflows);
+          }
+        })
+        .catch(() => {});
+    }
+
+    const tplHeading = document.createElement('h2');
+    tplHeading.className = 'panel-section-heading';
+    tplHeading.textContent = 'Office Cowork Templates';
+    panelView.appendChild(tplHeading);
 
     const grid = document.createElement('div');
     grid.className = 'panel-grid';
@@ -1398,6 +1532,65 @@ function renderTaskTypeGraph() {
   }
 }
 
+async function renderDailyReminders() {
+  if (!dailyRemindersList) return;
+  let reminders = [
+    {
+      kind: 'SAP Overdue',
+      title: 'Follow up with GreenField Agri Inputs',
+      detail: '₹2,75,400 overdue (INV-2026-0109)',
+      prompt: 'Draft a polite payment reminder email for GreenField Agri Inputs regarding INV-2026-0109',
+    },
+    {
+      kind: 'Manager Approval',
+      title: 'Review pending automation approvals',
+      detail: 'Open Admin to approve or reject workflow actions',
+      href: './admin.html',
+    },
+  ];
+  if (hasBackend) {
+    try {
+      const res = await fetch(apiUrl('/api/reminders'));
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.reminders) && data.reminders.length > 0) {
+          reminders = data.reminders;
+        }
+      }
+    } catch {
+      // Keep fallback reminders
+    }
+  }
+
+  dailyRemindersList.innerHTML = '';
+  for (const rem of reminders.slice(0, 4)) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'daily-reminder-row';
+    row.innerHTML = `
+      <span class="daily-reminder-tag">${escapeHtml(rem.kind)}</span>
+      <span class="daily-reminder-title">${escapeHtml(rem.title)}</span>
+      <span class="daily-reminder-detail">${escapeHtml(rem.detail)}</span>
+    `;
+    row.addEventListener('click', () => {
+      if (rem.href) {
+        window.location.href = rem.href;
+        return;
+      }
+      if (rem.prompt) {
+        activeSubView = null;
+        activeThreadId = null;
+        updateNavActiveState();
+        renderStage();
+        promptInput.value = rem.prompt;
+        syncComposerButtons();
+        sendMessage();
+      }
+    });
+    dailyRemindersList.appendChild(row);
+  }
+}
+
 function renderDailyCanvas() {
   const count = state.dailyTasks.length;
   const todayLabel = formatShortDate(new Date()).toUpperCase();
@@ -1416,6 +1609,7 @@ function renderDailyCanvas() {
   dailyPillLabel.textContent = count > 0 ? `Daily (${count})` : 'Daily';
 
   renderTaskTypeGraph();
+  renderDailyReminders();
 
   dailyTaskList.innerHTML = '';
   dailyEmptyState.hidden = count > 0;
@@ -1839,8 +2033,9 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
         if (parsed.docs[0]) {
           openCoworkCanvas(parsed.docs[0]);
         }
-      } else if (event.type === 'done' && event.user) {
-        updateSidebarBudgetMeter(event.user);
+      } else if (event.type === 'done') {
+        if (event.logId) assistantMsg.logId = event.logId;
+        if (event.user) updateSidebarBudgetMeter(event.user);
       } else if (event.type === 'error') {
         throw new Error(event.message || 'AI request failed.');
       }

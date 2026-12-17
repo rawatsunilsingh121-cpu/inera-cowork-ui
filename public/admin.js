@@ -48,6 +48,12 @@ const deptPieChart = document.getElementById('dept-pie-chart');
 const deptLegend = document.getElementById('dept-legend');
 const deptDetailPanel = document.getElementById('dept-detail-panel');
 const deptSelectedPill = document.getElementById('dept-selected-pill');
+const opportunitiesList = document.getElementById('automation-opportunities-list');
+const scanOpportunitiesBtn = document.getElementById('scan-opportunities-btn');
+const approvalsList = document.getElementById('approvals-list');
+const approvalsSub = document.getElementById('approvals-sub');
+const workflowsList = document.getElementById('workflows-list');
+const workflowsSub = document.getElementById('workflows-sub');
 
 const appShell = document.getElementById('app-shell');
 const sidebarScrim = document.getElementById('sidebar-scrim');
@@ -198,6 +204,7 @@ function renderTasksByTypeChart(tasksByType) {
   const maxCount = Math.max(1, ...tasksByType.map((d) => d.count));
   for (const item of tasksByType) {
     const pct = Math.round((item.count / maxCount) * 100);
+    const hoursStr = item.hoursSaved != null ? ` · ${item.hoursSaved}h` : '';
     const row = document.createElement('div');
     row.className = 'bar-chart-row';
     row.innerHTML = `
@@ -208,7 +215,7 @@ function renderTasksByTypeChart(tasksByType) {
       <span class="bar-chart-val"></span>
     `;
     row.querySelector('.bar-chart-label').textContent = item.type;
-    row.querySelector('.bar-chart-val').textContent = String(item.count);
+    row.querySelector('.bar-chart-val').textContent = `${item.count}${hoursStr}`;
     tasksBarChart.appendChild(row);
   }
 }
@@ -595,10 +602,231 @@ function renderDepartmentInsights(departments) {
   render();
 }
 
+function renderAutomationOpportunities(opportunities, dataRef) {
+  if (!opportunitiesList) return;
+  opportunitiesList.innerHTML = '';
+  if (!opportunities || opportunities.length === 0) {
+    opportunitiesList.innerHTML = '<p class="surface-card-sub">No repetitive patterns detected yet. Click Scan Activity Logs after running workspace tasks.</p>';
+    return;
+  }
+
+  for (const opp of opportunities) {
+    const card = document.createElement('div');
+    card.className = 'automation-row';
+    const statusLabel =
+      opp.status === 'converted'
+        ? 'Converted to Workflow'
+        : opp.status === 'rejected'
+          ? 'Dismissed'
+          : `Recommended · ~${opp.estHoursSavedMonth} hrs/mo saved`;
+
+    card.innerHTML = `
+      <div class="automation-row-main">
+        <div class="automation-badges">
+          <span class="dept-tip-badge">${escapeHtml(opp.department)}</span>
+          <span class="demo-tag">${escapeHtml(opp.integration || 'SAP + Excel')}</span>
+          <span class="automation-status-tag is-${escapeHtml(opp.status)}">${escapeHtml(statusLabel)}</span>
+        </div>
+        <div class="automation-title">${escapeHtml(opp.title)}</div>
+        <div class="automation-desc">${escapeHtml(opp.patternSummary)} (${opp.occurrences} occurrences · ~${opp.avgMinutes} min each)</div>
+      </div>
+      <div class="table-actions"></div>
+    `;
+
+    const actions = card.querySelector('.table-actions');
+    if (opp.status === 'recommended') {
+      const convertBtn = document.createElement('button');
+      convertBtn.type = 'button';
+      convertBtn.className = 'table-btn is-primary-pill';
+      convertBtn.textContent = 'Approve & Convert';
+      convertBtn.addEventListener('click', async () => {
+        if (isLiveServer) {
+          convertBtn.disabled = true;
+          try {
+            const res = await fetch(apiUrl(`/api/automation/opportunities/${opp.id}/decision`), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ decision: 'convert' }),
+            });
+            if (res.ok) {
+              const out = await res.json();
+              opp.status = out.opportunity.status;
+              if (out.workflow) {
+                dataRef.workflows = [out.workflow, ...(dataRef.workflows || [])];
+              }
+            }
+          } finally {
+            convertBtn.disabled = false;
+          }
+        } else {
+          opp.status = 'converted';
+          dataRef.workflows = [
+            {
+              id: Date.now(),
+              title: opp.title,
+              department: opp.department,
+              integration: opp.integration,
+              description: opp.patternSummary,
+              scheduleLabel: 'Manager-Approved',
+              requiresManagerApproval: opp.requiresApproval,
+              status: 'active',
+              runCount: 0,
+            },
+            ...(dataRef.workflows || []),
+          ];
+        }
+        renderAutomationOpportunities(opportunities, dataRef);
+        renderWorkflowsList(dataRef.workflows || []);
+      });
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.type = 'button';
+      rejectBtn.className = 'table-btn';
+      rejectBtn.textContent = 'Dismiss';
+      rejectBtn.addEventListener('click', async () => {
+        if (isLiveServer) {
+          await fetch(apiUrl(`/api/automation/opportunities/${opp.id}/decision`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'reject' }),
+          });
+        }
+        opp.status = 'rejected';
+        renderAutomationOpportunities(opportunities, dataRef);
+      });
+
+      actions.append(convertBtn, rejectBtn);
+    }
+    opportunitiesList.appendChild(card);
+  }
+}
+
+function renderApprovalsList(approvals) {
+  if (!approvalsList) return;
+  approvalsList.innerHTML = '';
+  const pendingCount = (approvals || []).filter((a) => a.status === 'pending').length;
+  if (approvalsSub) {
+    approvalsSub.textContent = `${pendingCount} pending manager approval`;
+  }
+  if (!approvals || approvals.length === 0) {
+    approvalsList.innerHTML = '<p class="surface-card-sub">No pending automated action requests.</p>';
+    return;
+  }
+
+  for (const req of approvals) {
+    const card = document.createElement('div');
+    card.className = 'automation-row';
+    card.innerHTML = `
+      <div class="automation-row-main">
+        <div class="automation-badges">
+          <span class="dept-tip-badge">${escapeHtml(req.department)}</span>
+          <span class="demo-tag">${escapeHtml(req.impactLabel || 'Action')}</span>
+          <span class="automation-status-tag is-${escapeHtml(req.status)}">${escapeHtml(req.status)}</span>
+        </div>
+        <div class="automation-title">${escapeHtml(req.title)}</div>
+        <div class="automation-desc">${escapeHtml(req.actionSummary)} · By ${escapeHtml(req.requestedBy)}</div>
+      </div>
+      <div class="table-actions"></div>
+    `;
+
+    const actions = card.querySelector('.table-actions');
+    if (req.status === 'pending') {
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'table-btn is-primary-pill';
+      approveBtn.textContent = 'Approve';
+      approveBtn.addEventListener('click', async () => {
+        if (isLiveServer) {
+          await fetch(apiUrl(`/api/approvals/${req.id}/decision`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'approve', reviewedBy: 'Manager' }),
+          });
+        }
+        req.status = 'approved';
+        renderApprovalsList(approvals);
+      });
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.type = 'button';
+      rejectBtn.className = 'table-btn';
+      rejectBtn.textContent = 'Reject';
+      rejectBtn.addEventListener('click', async () => {
+        if (isLiveServer) {
+          await fetch(apiUrl(`/api/approvals/${req.id}/decision`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'reject', reviewedBy: 'Manager' }),
+          });
+        }
+        req.status = 'rejected';
+        renderApprovalsList(approvals);
+      });
+      actions.append(approveBtn, rejectBtn);
+    }
+    approvalsList.appendChild(card);
+  }
+}
+
+function renderWorkflowsList(workflows) {
+  if (!workflowsList) return;
+  workflowsList.innerHTML = '';
+  if (workflowsSub) {
+    workflowsSub.textContent = `${(workflows || []).length} active workflows`;
+  }
+  for (const wf of workflows || []) {
+    const card = document.createElement('div');
+    card.className = 'automation-row';
+    card.innerHTML = `
+      <div class="automation-row-main">
+        <div class="automation-badges">
+          <span class="dept-tip-badge">${escapeHtml(wf.department)}</span>
+          <span class="demo-tag">${escapeHtml(wf.integration || 'Workflow')}</span>
+          <span class="demo-tag">${escapeHtml(wf.scheduleLabel || 'On-demand')}</span>
+        </div>
+        <div class="automation-title">${escapeHtml(wf.title)}</div>
+        <div class="automation-desc">${escapeHtml(wf.description)}</div>
+      </div>
+      <span class="surface-card-sub">${Number(wf.runCount || 0)} runs</span>
+    `;
+    workflowsList.appendChild(card);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 const dashboardData = await loadDashboardData();
 renderKpis(dashboardData.kpis);
 renderUsersTable(dashboardData.users);
 renderDepartmentInsights(buildDepartmentFallback(dashboardData));
+renderAutomationOpportunities(dashboardData.automationOpportunities || ADMIN_DEMO_DATA.automationOpportunities, dashboardData);
+renderApprovalsList(dashboardData.approvalRequests || ADMIN_DEMO_DATA.approvalRequests);
+renderWorkflowsList(dashboardData.workflows || ADMIN_DEMO_DATA.workflows);
 renderTasksByTypeChart(dashboardData.tasksByType);
 renderDailyCostLineChart(dashboardData.dailyCost30Days);
 renderRecentActivity(dashboardData.recentActivity);
+
+scanOpportunitiesBtn?.addEventListener('click', async () => {
+  if (!isLiveServer) {
+    renderAutomationOpportunities(dashboardData.automationOpportunities || ADMIN_DEMO_DATA.automationOpportunities, dashboardData);
+    return;
+  }
+  scanOpportunitiesBtn.disabled = true;
+  try {
+    const res = await fetch(apiUrl('/api/automation/scan'), { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      dashboardData.automationOpportunities = data.opportunities || [];
+      renderAutomationOpportunities(dashboardData.automationOpportunities, dashboardData);
+    }
+  } finally {
+    scanOpportunitiesBtn.disabled = false;
+  }
+});

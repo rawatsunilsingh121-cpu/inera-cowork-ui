@@ -318,7 +318,7 @@
 
 .bar-chart-row {
   display: grid;
-  grid-template-columns: 82px 1fr 38px;
+  grid-template-columns: 82px 1fr 78px;
   align-items: center;
   gap: 12px;
   font-size: 0.84rem;
@@ -881,6 +881,148 @@
   background: #ffffff;
   border-color: rgba(20, 89, 75, 0.35);
   color: var(--text-primary);
+}
+
+.fb-btn.is-selected,
+.time-chip.is-selected {
+  background: #14594b;
+  border-color: #14594b;
+  color: #ffffff;
+}
+
+.panel-section-heading {
+  margin: 14px 0 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.daily-reminders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.daily-reminder-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.daily-reminder-row:hover {
+  border-color: rgba(20, 89, 75, 0.35);
+  background: #f5fbf8;
+}
+
+.daily-reminder-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #14594b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.daily-reminder-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.daily-reminder-detail {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+/* Automation Engine, Workflows & Manager Approvals */
+.automation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.automation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  flex-wrap: wrap;
+}
+
+.automation-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-inline-size: 0;
+}
+
+.automation-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.automation-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  background: #eceff1;
+  color: #546e7a;
+}
+
+.automation-status-tag.is-recommended,
+.automation-status-tag.is-pending {
+  background: #fff4df;
+  color: #8a5300;
+}
+
+.automation-status-tag.is-converted,
+.automation-status-tag.is-approved {
+  background: #e1f3ec;
+  color: #14594b;
+}
+
+.automation-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.automation-desc {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.table-btn.is-primary-pill {
+  background: #14594b;
+  border-color: #14594b;
+  color: #ffffff;
+}
+
+.table-btn.is-primary-pill:hover {
+  background: #0f463b;
+  color: #ffffff;
 }
 
 /* Sidebar Links (for Admin / Business Case) */
