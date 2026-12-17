@@ -2331,7 +2331,8 @@ hiddenFileInput.addEventListener('change', async () => {
   if (files.length === 0) return;
   for (const file of files) {
     const isSpreadsheet = /\.(xlsx|xlsm|xls|csv)$/i.test(file.name);
-    if (hasBackend && isSpreadsheet) {
+    const isDocument = /\.(pdf|docx|txt|md|json|log)$/i.test(file.name);
+    if (hasBackend && (isSpreadsheet || isDocument)) {
       try {
         showToast(`Parsing ${file.name}...`);
         const formData = new FormData();
@@ -2342,13 +2343,23 @@ hiddenFileInput.addEventListener('change', async () => {
           throw new Error(data?.detail || `Failed to parse ${file.name}`);
         }
         const parsed = data.files[0];
-        pendingAttachments.push({
-          name: parsed.filename || file.name,
-          uploaded: true,
-          meta: parsed,
-          content: parsed.markdown_preview || `[Uploaded spreadsheet: ${file.name}]`,
-        });
-        showToast(`Ready: ${file.name} (${parsed.row_count} rows)`);
+        if (parsed.kind === 'document') {
+          pendingAttachments.push({
+            name: parsed.filename || file.name,
+            uploaded: true,
+            meta: { kind: 'document', page_count: parsed.page_count, line_count: parsed.line_count },
+            content: parsed.text_preview || `[Uploaded document: ${file.name}]`,
+          });
+          showToast(`Ready: ${file.name} (${parsed.line_count} lines)`);
+        } else {
+          pendingAttachments.push({
+            name: parsed.filename || file.name,
+            uploaded: true,
+            meta: parsed,
+            content: parsed.markdown_preview || `[Uploaded spreadsheet: ${file.name}]`,
+          });
+          showToast(`Ready: ${file.name} (${parsed.row_count} rows)`);
+        }
       } catch (err) {
         showToast(err.message || `Could not upload ${file.name}`);
       }
@@ -2360,8 +2371,8 @@ hiddenFileInput.addEventListener('change', async () => {
       content = (await file.text()).slice(0, 24000);
     } else {
       content = `[Attached file: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)]`;
-      if (/\.(xlsx|xlsm|xls)$/i.test(file.name) && !hasBackend) {
-        showToast('Connect the Python backend to parse .xlsx/.xls Excel files.');
+      if (/\.(xlsx|xlsm|xls|pdf|docx)$/i.test(file.name) && !hasBackend) {
+        showToast('Connect the backend server to parse .xlsx/.xls/.pdf/.docx files.');
       }
     }
     pendingAttachments.push({ name: file.name, content });
