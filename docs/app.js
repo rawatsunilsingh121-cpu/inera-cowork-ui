@@ -478,6 +478,10 @@ function escapeHtml(str) {
 
 function formatInlineMarkdown(escapedLine) {
   return escapedLine
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label, url) => {
+      const cleanUrl = url.replaceAll('&amp;', '&');
+      return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    })
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -807,6 +811,7 @@ async function detectBackend() {
     if (data?.ok) {
       hasBackend = true;
       if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
+      renderDailyReminders();
     }
   } catch {
     hasBackend = false;
@@ -1532,36 +1537,8 @@ function renderTaskTypeGraph() {
   }
 }
 
-async function renderDailyReminders() {
+function drawReminderRows(reminders) {
   if (!dailyRemindersList) return;
-  let reminders = [
-    {
-      kind: 'SAP Overdue',
-      title: 'Follow up with GreenField Agri Inputs',
-      detail: '₹2,75,400 overdue (INV-2026-0109)',
-      prompt: 'Draft a polite payment reminder email for GreenField Agri Inputs regarding INV-2026-0109',
-    },
-    {
-      kind: 'Manager Approval',
-      title: 'Review pending automation approvals',
-      detail: 'Open Admin to approve or reject workflow actions',
-      href: './admin.html',
-    },
-  ];
-  if (hasBackend) {
-    try {
-      const res = await fetch(apiUrl('/api/reminders'));
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.reminders) && data.reminders.length > 0) {
-          reminders = data.reminders;
-        }
-      }
-    } catch {
-      // Keep fallback reminders
-    }
-  }
-
   dailyRemindersList.innerHTML = '';
   for (const rem of reminders.slice(0, 4)) {
     const row = document.createElement('button');
@@ -1588,6 +1565,39 @@ async function renderDailyReminders() {
       }
     });
     dailyRemindersList.appendChild(row);
+  }
+}
+
+async function renderDailyReminders() {
+  if (!dailyRemindersList) return;
+  const fallbackReminders = [
+    {
+      kind: 'SAP Overdue',
+      title: 'Follow up with GreenField Agri Inputs',
+      detail: '₹2,75,400 overdue (INV-2026-0109)',
+      prompt: 'Draft a polite payment reminder email for GreenField Agri Inputs regarding INV-2026-0109',
+    },
+    {
+      kind: 'Manager Approval',
+      title: 'Review pending automation approvals',
+      detail: 'Open Admin to approve or reject workflow actions',
+      href: './admin.html',
+    },
+  ];
+  drawReminderRows(fallbackReminders);
+
+  if (hasBackend) {
+    try {
+      const res = await fetch(apiUrl('/api/reminders'));
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.reminders) && data.reminders.length > 0) {
+          drawReminderRows(data.reminders);
+        }
+      }
+    } catch {
+      // Keep fallback reminders
+    }
   }
 }
 
