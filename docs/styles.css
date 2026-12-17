@@ -701,6 +701,82 @@ button {
   word-break: break-word;
 }
 
+.user-msg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: -2px;
+  opacity: 0.65;
+  transition: opacity 0.15s ease;
+}
+
+.msg-row.is-user:hover .user-msg-actions,
+.msg-row.is-user:focus-within .user-msg-actions {
+  opacity: 1;
+}
+
+.user-edit-box {
+  width: min(100%, 580px);
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-medium);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.user-edit-textarea {
+  width: 100%;
+  min-height: 60px;
+  max-height: 220px;
+  resize: vertical;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.user-edit-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.user-edit-cancel,
+.user-edit-save {
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.user-edit-cancel {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.user-edit-cancel:hover {
+  background: var(--bg-sidebar);
+}
+
+.user-edit-save {
+  background: #14594b;
+  border: 1px solid #14594b;
+  color: #ffffff;
+}
+
+.user-edit-save:hover {
+  background: #0f473c;
+}
+
 .msg-assistant {
   display: flex;
   align-items: flex-start;

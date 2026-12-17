@@ -1056,6 +1056,29 @@ function renderStage() {
 const COPY_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="4.5" width="10.5" height="13" rx="2"/><path d="M5 8.5v9.5a2 2 0 0 0 2 2h8.5"/></svg>`;
 const CHECK_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 const REPLY_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h11a5 5 0 0 1 0 10H7"/></svg>`;
+const EDIT_ICON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+
+async function copyTextWithFeedback(text, btn, toastMsg = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  btn.innerHTML = CHECK_ICON_SVG;
+  btn.classList.add('is-copied');
+  showToast(toastMsg);
+  setTimeout(() => {
+    btn.innerHTML = COPY_ICON_SVG;
+    btn.classList.remove('is-copied');
+  }, 1800);
+}
 
 function formatRelativeTime(ts) {
   if (!ts) return 'Just now';
@@ -1076,10 +1099,109 @@ function renderMessages(thread) {
     row.className = `msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`;
 
     if (msg.role === 'user') {
-      const bubble = document.createElement('div');
-      bubble.className = 'msg-bubble-user';
-      bubble.textContent = msg.displayContent || msg.content;
-      row.appendChild(bubble);
+      const userText = msg.displayContent || msg.content;
+      if (msg.editing) {
+        const editBox = document.createElement('div');
+        editBox.className = 'user-edit-box';
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'user-edit-textarea';
+        textarea.value = userText;
+        textarea.setAttribute('aria-label', 'Edit question');
+
+        const controls = document.createElement('div');
+        controls.className = 'user-edit-controls';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'user-edit-cancel';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => {
+          delete msg.editing;
+          renderMessages(thread);
+        });
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'user-edit-save';
+        saveBtn.textContent = 'Send';
+        const submitEdit = () => {
+          if (isGenerating) {
+            showToast('Wait for current response to finish');
+            return;
+          }
+          const updated = textarea.value.trim();
+          if (!updated) return;
+          delete msg.editing;
+          const marker = '\n\n--- Attached Context:';
+          const attIdx = typeof msg.content === 'string' ? msg.content.indexOf(marker) : -1;
+          const attachedSuffix = attIdx !== -1 ? msg.content.slice(attIdx) : '';
+          thread.messages = thread.messages.slice(0, idx);
+          if (idx === 0) {
+            thread.title = updated.slice(0, 52);
+          }
+          sendMessage(updated, attachedSuffix);
+        };
+        saveBtn.addEventListener('click', submitEdit);
+
+        textarea.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitEdit();
+          } else if (e.key === 'Escape') {
+            delete msg.editing;
+            renderMessages(thread);
+          }
+        });
+
+        controls.appendChild(cancelBtn);
+        controls.appendChild(saveBtn);
+        editBox.appendChild(textarea);
+        editBox.appendChild(controls);
+        row.appendChild(editBox);
+        setTimeout(() => {
+          textarea.focus();
+          textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        }, 0);
+      } else {
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble-user';
+        bubble.textContent = userText;
+        row.appendChild(bubble);
+
+        const userActions = document.createElement('div');
+        userActions.className = 'user-msg-actions';
+
+        const copyUserBtn = document.createElement('button');
+        copyUserBtn.type = 'button';
+        copyUserBtn.className = 'micro-action-btn micro-icon-btn';
+        copyUserBtn.setAttribute('aria-label', 'Copy question');
+        copyUserBtn.title = 'Copy';
+        copyUserBtn.innerHTML = COPY_ICON_SVG;
+        copyUserBtn.addEventListener('click', () => {
+          copyTextWithFeedback(userText, copyUserBtn, 'Copied question');
+        });
+        userActions.appendChild(copyUserBtn);
+
+        const editUserBtn = document.createElement('button');
+        editUserBtn.type = 'button';
+        editUserBtn.className = 'micro-action-btn micro-icon-btn';
+        editUserBtn.setAttribute('aria-label', 'Edit question');
+        editUserBtn.title = 'Edit';
+        editUserBtn.innerHTML = EDIT_ICON_SVG;
+        editUserBtn.addEventListener('click', () => {
+          if (isGenerating) {
+            showToast('Wait for current response to finish');
+            return;
+          }
+          thread.messages.forEach((m) => { delete m.editing; });
+          msg.editing = true;
+          renderMessages(thread);
+        });
+        userActions.appendChild(editUserBtn);
+
+        row.appendChild(userActions);
+      }
     } else {
       const wrap = document.createElement('div');
       wrap.className = 'msg-assistant';
@@ -1145,27 +1267,8 @@ function renderMessages(thread) {
           copyBtn.setAttribute('aria-label', 'Copy response');
           copyBtn.title = 'Copy';
           copyBtn.innerHTML = COPY_ICON_SVG;
-          copyBtn.addEventListener('click', async () => {
-            const textToCopy = parsed.text || msg.content;
-            try {
-              await navigator.clipboard.writeText(textToCopy);
-            } catch {
-              const ta = document.createElement('textarea');
-              ta.value = textToCopy;
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand('copy');
-              ta.remove();
-            }
-            copyBtn.innerHTML = CHECK_ICON_SVG;
-            copyBtn.classList.add('is-copied');
-            showToast('Copied response');
-            setTimeout(() => {
-              copyBtn.innerHTML = COPY_ICON_SVG;
-              copyBtn.classList.remove('is-copied');
-            }, 1800);
+          copyBtn.addEventListener('click', () => {
+            copyTextWithFeedback(parsed.text || msg.content, copyBtn, 'Copied response');
           });
           actions.appendChild(copyBtn);
 
@@ -2168,12 +2271,12 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
   }
 }
 
-async function sendMessage(overridePrompt = null) {
+async function sendMessage(overridePrompt = null, extraAttachedSuffix = '') {
   if (isGenerating) return;
   const rawText = (overridePrompt !== null ? overridePrompt : promptInput.value).trim();
   if (!rawText && pendingAttachments.length === 0) return;
 
-  let fullUserContent = rawText;
+  let fullUserContent = rawText + (extraAttachedSuffix || '');
   if (pendingAttachments.length > 0) {
     const attText = pendingAttachments
       .map((a) => {
