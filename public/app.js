@@ -9,7 +9,7 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://lanes-roberts-eight-treasures.trycloudflare.com';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://journalism-helpful-warming-commit.trycloudflare.com';
 let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
