@@ -1085,22 +1085,30 @@ function renderMessages(thread) {
       wrap.className = 'msg-assistant';
 
       const avatar = document.createElement('div');
-      avatar.className = 'assistant-avatar';
+      avatar.className = msg.streaming ? 'assistant-avatar is-thinking' : 'assistant-avatar';
       avatar.setAttribute('aria-hidden', 'true');
       avatar.innerHTML = `
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
-          <circle cx="12" cy="12" r="5" stroke="#14594B" stroke-width="1.6"/>
-          <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8" stroke="#14594B" stroke-width="1.4" stroke-linecap="round"/>
+        <svg viewBox="0 0 24 28" width="15" height="17" fill="none" aria-hidden="true">
+          <path d="M12 7.2C11.3 3.9 8.6 1.8 5.5 2.3C6.2 5.4 8.8 7.4 12 7.2Z" fill="currentColor"/>
+          <path d="M12 7.2C12.7 3.9 15.4 1.8 18.5 2.3C17.8 5.4 15.2 7.4 12 7.2Z" fill="currentColor"/>
+          <path d="M7.2 12.2A7.8 7.8 0 0 1 18.6 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M19.5 18.2A7.8 7.8 0 0 1 11.4 26.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M8.5 25.3A7.8 7.8 0 0 1 5.1 15.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M9.1 15.1A4.7 4.7 0 0 1 16.4 17.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M16.1 20.6A4.7 4.7 0 0 1 8.4 20.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="12" cy="18.6" r="1.9" stroke="currentColor" stroke-width="1.6"/>
         </svg>`;
 
       const body = document.createElement('div');
       body.className = 'assistant-body';
 
       if (msg.streaming && !msg.content) {
-        const statusHtml = msg.statusText
-          ? `<div class="cowork-doc-sub" style="margin-top:6px;">${escapeHtml(msg.statusText)}</div>`
-          : '';
-        body.innerHTML = `<div class="typing-dots" aria-label="INERA is thinking"><span></span><span></span><span></span></div>${statusHtml}`;
+        const statusText = msg.statusText ? escapeHtml(msg.statusText) : 'INERA thinking';
+        body.innerHTML = `
+          <div class="inera-thinking" aria-label="INERA is thinking">
+            <span class="inera-thinking-label">${statusText}</span>
+            <span class="typing-dots"><span></span><span></span><span></span></span>
+          </div>`;
       } else {
         const parsed = parseAssistantOutput(msg.content);
         const parts = parsed.text.split(/\[\[COWORK_DOC_(\d+)\]\]/g);
