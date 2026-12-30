@@ -9,7 +9,7 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = '';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://74cec4e0e93771.app.lhr.life';
 let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
@@ -25,7 +25,7 @@ function syncBackendUrlFromQuery() {
       return;
     }
     const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
-    if (existing && existing.includes('.trycloudflare.com')) {
+    if (existing && (existing.includes('.trycloudflare.com') || existing.includes('.lhr.life'))) {
       if (DEFAULT_GITHUB_BACKEND_URL) {
         if (existing !== DEFAULT_GITHUB_BACKEND_URL) {
           localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
@@ -763,11 +763,16 @@ function parseAssistantOutput(rawContent) {
   }
 
   text = text.replace(/<cowork-suggest>([\s\S]*?)<\/cowork-suggest>/g, (_m, jsonText) => {
+    const rawBlock = jsonText.trim();
     try {
-      const parsed = JSON.parse(jsonText.trim());
+      const parsed = JSON.parse(rawBlock);
       if (Array.isArray(parsed)) suggestions = parsed.slice(0, 4);
     } catch {
-      // Ignore partial JSON while streaming
+      const lines = rawBlock
+        .split(/\r?\n/)
+        .map((line) => line.trim().replace(/^[-*\d.)\s"]+/, '').replace(/[",\s]+$/, '').replace(/^Idea\s*\d+\s*:\s*/i, ''))
+        .filter((line) => line.length >= 4 && line.length <= 120);
+      if (lines.length) suggestions = lines.slice(0, 4);
     }
     return '';
   });
