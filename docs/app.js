@@ -9,7 +9,7 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://62b04442c64984b1-103-240-234-161.serveousercontent.com';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://576a7aab65ea7c59-103-240-234-161.serveousercontent.com';
 let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
@@ -839,6 +839,7 @@ async function probeHealthAt(base, qs) {
 }
 
 async function detectBackend() {
+  activeFallbackBaseUrl = '';
   const base = getApiBaseUrl();
   if (isStaticHost() && !getConfiguredBackendUrl() && window.location.protocol === 'file:' && !window.location.hostname) {
     return false;
@@ -856,7 +857,7 @@ async function detectBackend() {
       const data = await probeHealthAt(candidate, qs);
       if (data) {
         hasBackend = true;
-        if (candidate !== base && candidate.startsWith('http://127.0.0.1') || candidate !== base && candidate.startsWith('http://localhost')) {
+        if (candidate !== base && (candidate.startsWith('http://127.0.0.1') || candidate.startsWith('http://localhost'))) {
           activeFallbackBaseUrl = candidate;
         }
         if (data.activeUser) updateSidebarBudgetMeter(data.activeUser);
@@ -2288,13 +2289,23 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
   // Use short-HTTP chunk polling over HTTPS tunnels to avoid proxy HTTP/2 idle stream resets
   const targetUrl = apiUrl('/api/chat');
   if (targetUrl.startsWith('https://')) {
-    await pollTunnelChatReply(requestBody, thread, assistantMsg, signal);
-    return;
+    try {
+      await pollTunnelChatReply(requestBody, thread, assistantMsg, signal);
+      return;
+    } catch (tunnelErr) {
+      if (tunnelErr.name === 'AbortError' || assistantMsg.content) throw tunnelErr;
+      const recovered = await detectBackend();
+      if (!recovered) throw tunnelErr;
+      if (apiUrl('/api/chat').startsWith('https://')) {
+        await pollTunnelChatReply(requestBody, thread, assistantMsg, signal);
+        return;
+      }
+    }
   }
 
   let res;
   try {
-    res = await fetch(targetUrl, {
+    res = await fetch(apiUrl('/api/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody),
