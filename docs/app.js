@@ -2195,6 +2195,79 @@ async function streamLocalPreviewReply(rawText, mode, thread, assistantMsg, sign
   }
 }
 
+function applyChatEvent(event, thread, assistantMsg) {
+  if (!event || typeof event !== 'object') return;
+  if (event.type === 'status' && event.text) {
+    assistantMsg.statusText = event.text;
+    renderMessages(thread);
+  } else if (event.type === 'delta' && event.text) {
+    assistantMsg.statusText = '';
+    assistantMsg.content += event.text;
+    renderMessages(thread);
+    const parsed = parseAssistantOutput(assistantMsg.content);
+    if (parsed.docs[0]) {
+      openCoworkCanvas(parsed.docs[0]);
+    }
+  } else if (event.type === 'done') {
+    if (event.logId) assistantMsg.logId = event.logId;
+    if (event.user) updateSidebarBudgetMeter(event.user);
+  } else if (event.type === 'error') {
+    throw new Error(event.message || 'AI request failed.');
+  }
+}
+
+async function pollTunnelChatReply(requestBody, thread, assistantMsg, signal) {
+  const startRes = await fetch(apiUrl('/api/chat/start'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(requestBody),
+    signal,
+  });
+  if (!startRes.ok) {
+    let errDetail = `Server returned HTTP ${startRes.status}`;
+    try {
+      const errJson = await startRes.json();
+      errDetail = errJson.message || errJson.detail || errJson.error || errDetail;
+    } catch {
+      // Ignore parse failure
+    }
+    throw new Error(errDetail);
+  }
+  const { jobId } = await startRes.json();
+  if (!jobId) throw new Error('Failed to start AI chat job.');
+
+  let offset = 0;
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        fetch(apiUrl(`/api/chat/cancel/${encodeURIComponent(jobId)}`), { method: 'POST' }).catch(() => {});
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      const pollRes = await fetch(apiUrl(`/api/chat/poll/${encodeURIComponent(jobId)}?offset=${offset}`), { signal });
+      if (!pollRes.ok) {
+        throw new Error(`Poll returned HTTP ${pollRes.status}`);
+      }
+      const pollData = await pollRes.json();
+      const events = Array.isArray(pollData.events) ? pollData.events : [];
+      for (const evt of events) {
+        applyChatEvent(evt, thread, assistantMsg);
+      }
+      if (typeof pollData.nextOffset === 'number') {
+        offset = pollData.nextOffset;
+      } else {
+        offset += events.length;
+      }
+      if (pollData.finished) break;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      fetch(apiUrl(`/api/chat/cancel/${encodeURIComponent(jobId)}`), { method: 'POST' }).catch(() => {});
+    }
+    throw err;
+  }
+}
+
 async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot = []) {
   const session = getAuthSessionInfo();
   const ws = state.workspaces.find((w) => w.id === activeWorkspaceId);
@@ -2212,9 +2285,16 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
     attachedFiles: attachedSnapshot.filter((a) => a.uploaded).map((a) => a.name),
   };
 
+  // Use short-HTTP chunk polling over HTTPS tunnels to avoid proxy HTTP/2 idle stream resets
+  const targetUrl = apiUrl('/api/chat');
+  if (targetUrl.startsWith('https://')) {
+    await pollTunnelChatReply(requestBody, thread, assistantMsg, signal);
+    return;
+  }
+
   let res;
   try {
-    res = await fetch(apiUrl('/api/chat'), {
+    res = await fetch(targetUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody),
@@ -2222,9 +2302,12 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
     });
   } catch (networkErr) {
     if (networkErr.name === 'AbortError') throw networkErr;
-    // If tunnel dropped while running locally, automatically fail over to localhost:4300
     const recovered = await detectBackend();
     if (!recovered) throw networkErr;
+    if (apiUrl('/api/chat').startsWith('https://')) {
+      await pollTunnelChatReply(requestBody, thread, assistantMsg, signal);
+      return;
+    }
     res = await fetch(apiUrl('/api/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2273,23 +2356,7 @@ async function streamBackendReply(thread, assistantMsg, signal, attachedSnapshot
       } catch {
         continue;
       }
-      if (event.type === 'status' && event.text) {
-        assistantMsg.statusText = event.text;
-        renderMessages(thread);
-      } else if (event.type === 'delta' && event.text) {
-        assistantMsg.statusText = '';
-        assistantMsg.content += event.text;
-        renderMessages(thread);
-        const parsed = parseAssistantOutput(assistantMsg.content);
-        if (parsed.docs[0]) {
-          openCoworkCanvas(parsed.docs[0]);
-        }
-      } else if (event.type === 'done') {
-        if (event.logId) assistantMsg.logId = event.logId;
-        if (event.user) updateSidebarBudgetMeter(event.user);
-      } else if (event.type === 'error') {
-        throw new Error(event.message || 'AI request failed.');
-      }
+      applyChatEvent(event, thread, assistantMsg);
     }
   }
 }
