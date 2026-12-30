@@ -9,7 +9,7 @@ try {
 
 const STORAGE_KEY = 'claude_cowork_workspace_v1';
 const BACKEND_URL_KEY = 'inera_backend_url';
-const DEFAULT_GITHUB_BACKEND_URL = 'https://74cec4e0e93771.app.lhr.life';
+const DEFAULT_GITHUB_BACKEND_URL = 'https://62b04442c64984b1-103-240-234-161.serveousercontent.com';
 let activeFallbackBaseUrl = '';
 
 function syncBackendUrlFromQuery() {
@@ -25,7 +25,13 @@ function syncBackendUrlFromQuery() {
       return;
     }
     const existing = (localStorage.getItem(BACKEND_URL_KEY) || '').trim();
-    if (existing && (existing.includes('.trycloudflare.com') || existing.includes('.lhr.life'))) {
+    if (
+      existing &&
+      (existing.includes('.trycloudflare.com') ||
+        existing.includes('.lhr.life') ||
+        existing.includes('.serveousercontent.com') ||
+        existing.includes('.serveo.net'))
+    ) {
       if (DEFAULT_GITHUB_BACKEND_URL) {
         if (existing !== DEFAULT_GITHUB_BACKEND_URL) {
           localStorage.setItem(BACKEND_URL_KEY, DEFAULT_GITHUB_BACKEND_URL);
